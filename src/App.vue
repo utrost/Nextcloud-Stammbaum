@@ -1,5 +1,6 @@
 <script setup>
 import { claimName, claimValue } from './claimDisplay.js';
+import { useGraphWorkspace } from './graphWorkspace.js';
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { canNavigate, useDraftGuard } from './draftGuard.js';
 import { api, userId, apiBase } from './api.js';
@@ -62,7 +63,6 @@ const portrait = ref(null),
   query = ref(''),
   peopleLoading = ref(false),
   peopleError = ref(''),
-  selected = ref(null),
   detailLoading = ref(false),
   relations = ref([]),
   claims = ref([]),
@@ -71,19 +71,31 @@ const portrait = ref(null),
   detailTab = ref('connections'),
   researchExpanded = ref(false),
   researchToggle = ref(null);
-const graph = ref({ people: [], relations: [], limited: false, focusId: null }),
-  graphComponent = ref(null),
-  graphLoading = ref(false),
-  graphError = ref(''),
-  focus = ref(''),
-  expansions = ref([]),
-  graphTextView = ref(false),
-  mode = ref('family'),
-  up = ref(3),
-  down = ref(2),
-  camera = ref({ x: 20, y: 20, zoom: 1 }),
-  cameraReady = ref(false),
-  branches = ref([]);
+const {
+  graph,
+  graphLoading,
+  graphError,
+  selected,
+  focus,
+  expansions,
+  graphTextView,
+  mode,
+  up,
+  down,
+  camera,
+  cameraReady,
+  branches,
+  expandableSelection,
+  selectedOnBranch,
+  setCamera,
+  clearGraph,
+  resetGraphWorkspace,
+  loadGraph,
+  isCurrentGraph,
+  startBranch,
+  takePreviousBranch,
+} = useGraphWorkspace(tree);
+const graphComponent = ref(null);
 const editor = ref(null),
   treeDialog = ref(null),
   treeDialogOpen = ref(false),
@@ -108,21 +120,11 @@ let startupSequence = 0;
 let searchTimer,
   peopleSequence = 0,
   detailSequence = 0,
-  graphSequence = 0,
-  treeSequence = 0,
-  graphFailureStatus = 0;
+  treeSequence = 0;
 const name = (p) => personName(p, t('Unnamed person'));
 const management = computed(() => ['manager', 'owner'].includes(tree.value?.role));
 const canEdit = computed(() => ['editor', 'manager', 'owner'].includes(tree.value?.role));
-const expandableSelection = computed(
-  () =>
-    !graphError.value &&
-    selected.value &&
-    graph.value.boundaryIds?.includes(selected.value.id) &&
-    !expansions.value.includes(selected.value.id),
-);
 const homeId = computed(() => savedViews.value.home?.id || tree.value?.homeId || null);
-const selectedOnBranch = computed(() => graph.value.people.some((p) => p.id === selected.value?.id));
 const roleOptions = computed(() => (tree.value?.role === 'owner' ? roles : ['viewer', 'editor']));
 const mainTabs = computed(() => [
   'family',
@@ -158,10 +160,6 @@ useDraftGuard(
   computed(() => preferenceDraft.value !== null),
   preferenceBusy,
 );
-function setCamera(value) {
-  camera.value = value;
-  cameraReady.value = true;
-}
 function resetTreeDrafts() {
   preferenceDraft.value = null;
   preferenceCurrent.value = null;
@@ -271,7 +269,11 @@ async function loadPeople(page = 0) {
   const seq = ++peopleSequence;
   peopleLoading.value = true;
   peopleError.value = '';
-  const id = tree.value.id;
+  const id = tree.value?.id;
+  if (!id) {
+    peopleLoading.value = false;
+    return;
+  }
   try {
     const r = await api(`/trees/${id}/people?query=${encodeURIComponent(query.value)}&page=${page}`);
     if (seq !== peopleSequence || tree.value?.id !== id) return;
@@ -284,7 +286,7 @@ async function loadPeople(page = 0) {
         people.value = [];
         nextPage.value = null;
         selected.value = null;
-        graph.value = { people: [], relations: [], limited: false, focusId: null };
+        clearGraph();
       }
     }
   } finally {
@@ -305,26 +307,19 @@ async function chooseTree(id, initial = {}, authorized = false) {
   viewChoice.value = '';
   tree.value = null;
   researchExpanded.value = false;
-  selected.value = null;
   linkedSourceId.value = '';
   linkedMediumId.value = '';
   linkedEventId.value = '';
-  focus.value = '';
-  camera.value = { x: 20, y: 20, zoom: 1 };
-  cameraReady.value = false;
-  branches.value = [];
-  expansions.value = [];
-  graphTextView.value = false;
+  resetGraphWorkspace();
+  clearTimeout(searchTimer);
   people.value = [];
   query.value = '';
-  graph.value = { people: [], relations: [], limited: false, focusId: null };
   error.value = '';
   notice.value = '';
   navOpen.value = false;
   loading.value = true;
   peopleSequence++;
   detailSequence++;
-  graphSequence++;
   try {
     const r = await api(`/trees/${id}`);
     if (seq !== treeSequence) return;
@@ -365,6 +360,7 @@ async function chooseTree(id, initial = {}, authorized = false) {
       initial.focus || opening?.focus || savedViews.value.home?.id || r.homeId || people.value[0]?.id || '';
     if (initial.person || opening?.selected) {
       const inspected = await inspect(initial.person || opening.selected);
+      if (seq !== treeSequence) return;
       if (inspected === 'missing') error.value = '';
     }
     if (seq !== treeSequence) return;
@@ -372,17 +368,15 @@ async function chooseTree(id, initial = {}, authorized = false) {
       tab.value === 'people' && selected.value && validTarget(initial.event) ? initial.event : '';
     if (linkedEventId.value) detailTab.value = 'timeline';
     if (focus.value) {
-      await loadGraph();
-      if (initial.focus && graphFailureStatus === 404) {
+      const result = await loadGraph();
+      if (seq !== treeSequence || !isCurrentGraph(result)) return;
+      if (initial.focus && result.status === 404) {
         // A copied link may point to a person no longer visible to this member.
         // Keep the tree open, but do not retain the inaccessible ID in the URL.
         focus.value = savedViews.value.home?.id || r.homeId || people.value[0]?.id || '';
         expansions.value = [];
         if (focus.value) await loadGraph();
-        else {
-          graphError.value = '';
-          graph.value = { people: [], relations: [], limited: false, focusId: null };
-        }
+        else clearGraph();
       }
     }
     if (seq !== treeSequence) return;
@@ -411,6 +405,12 @@ function retryError() {
 }
 function authExpired() {
   sessionExpired.value = true;
+  startupSequence++;
+  treeSequence++;
+  peopleSequence++;
+  detailSequence++;
+  clearTimeout(searchTimer);
+  loading.value = false;
   tree.value = null;
   trees.value = [];
   people.value = [];
@@ -422,34 +422,9 @@ function authExpired() {
   claims.value = [];
   relations.value = [];
   portrait.value = null;
-  graph.value = { people: [], relations: [], limited: false, focusId: null };
+  clearGraph();
   invitation.value = null;
   error.value = t('Sign in to continue.');
-}
-async function loadGraph() {
-  const seq = ++graphSequence;
-  graphFailureStatus = 0;
-  graphLoading.value = true;
-  graphError.value = '';
-  const id = tree.value.id;
-  try {
-    const expansionQuery = expansions.value.map((id) => '&expand[]=' + encodeURIComponent(id)).join('');
-    const r = await api(
-      `/trees/${id}/graph?focus=${encodeURIComponent(focus.value)}&mode=${mode.value}&up=${up.value}&down=${down.value}${expansionQuery}`,
-    );
-    if (seq === graphSequence && tree.value?.id === id) {
-      graph.value = r;
-      return true;
-    }
-  } catch (e) {
-    if (seq === graphSequence) {
-      graphFailureStatus = e.status || 0;
-      graphError.value = t(e.message);
-      graph.value = { people: [], relations: [], limited: false, focusId: null };
-    }
-  } finally {
-    if (seq === graphSequence) graphLoading.value = false;
-  }
 }
 async function expandRelatives() {
   if (!expandableSelection.value || graphLoading.value || expansions.value.length >= 20 || !navigate())
@@ -458,9 +433,10 @@ async function expandRelatives() {
   const tid = tree.value.id;
   expansions.value = [...expansions.value, id];
   const loaded = await loadGraph();
-  if (tree.value?.id !== tid || selected.value?.id !== id) return;
+  if (tree.value?.id !== tid || selected.value?.id !== id || !isCurrentGraph(loaded)) return;
   await nextTick();
-  const target = loaded
+  if (!isCurrentGraph(loaded)) return;
+  const target = loaded.ok
     ? document.querySelector(`.graph-shell [data-person-id="${id}"]`)
     : document.querySelector('.graph-error button');
   target?.focus({ preventScroll: true });
@@ -553,48 +529,25 @@ function closeDetails() {
 async function branch(id, view = null) {
   if (!navigate()) return;
   researchExpanded.value = false;
-  if (focus.value) {
-    branches.value = [
-      ...branches.value.slice(-29),
-      {
-        focus: focus.value,
-        selected: selected.value?.id,
-        mode: mode.value,
-        up: up.value,
-        down: down.value,
-        camera: { ...camera.value },
-        expansions: [...expansions.value],
-        textView: graphTextView.value,
-      },
-    ];
-  }
-  focus.value = id;
-  expansions.value = [];
-  if (view) {
-    mode.value = view.mode;
-    up.value = view.up;
-    down.value = view.down;
-  }
+  startBranch(id, view);
   tab.value = 'family';
-  await loadGraph();
+  const result = await loadGraph();
   await nextTick();
+  if (!isCurrentGraph(result)) return;
   graphComponent.value?.centerFocus();
   urlState();
+  return result;
 }
 async function previous() {
   if (!navigate()) return;
-  const prior = branches.value.pop();
+  const prior = takePreviousBranch();
   if (!prior) return;
-  focus.value = prior.focus;
-  mode.value = prior.mode;
-  up.value = prior.up;
-  down.value = prior.down;
-  expansions.value = [...(prior.expansions || [])];
-  graphTextView.value = prior.textView ?? false;
-  await loadGraph();
+  const result = await loadGraph();
+  if (!isCurrentGraph(result)) return;
   if (prior.selected) await inspect(prior.selected);
   else closeDetails();
   await nextTick();
+  if (!isCurrentGraph(result)) return;
   camera.value = prior.camera;
   urlState();
 }
@@ -917,11 +870,12 @@ async function openNamedView() {
   if (!navigate()) return;
   const v = savedViews.value.items.find((v) => v.id === viewChoice.value);
   if (!v) return;
-  await branch(v.focus, v);
+  const result = await branch(v.focus, v);
+  if (!isCurrentGraph(result)) return;
   if (v.selected) await inspect(v.selected);
   else closeDetails();
   await nextTick();
-  camera.value = { ...v.camera };
+  if (isCurrentGraph(result)) camera.value = { ...v.camera };
 }
 function deleteNamedView() {
   const view = savedViews.value.items.find((v) => v.id === viewChoice.value);
@@ -994,7 +948,7 @@ onBeforeUnmount(() => {
   clearTimeout(searchTimer);
   peopleSequence++;
   detailSequence++;
-  graphSequence++;
+  clearGraph();
   treeSequence++;
 });
 </script>
