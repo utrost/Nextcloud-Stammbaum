@@ -23,7 +23,7 @@ final class Exports
     private function authority(string $tree, string $actor): array
     {
         $m = $this->trees->access($tree, $actor);
-        if (!Trees::management($m) && !$m['export_allowed']) {
+        if (!Trees::canExport($m)) {
             throw new Problem('forbidden', 'Your tree role does not allow this action.', 403);
         }
         return $m;

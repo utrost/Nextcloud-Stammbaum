@@ -95,7 +95,7 @@ final class IntegrationConnections
             !$member ||
             ((string) $row['account_incarnation'] !== '' && $row['account_incarnation'] !== $incarnation) ||
             (int) $row['member_revision'] !== (int) $member['revision'] ||
-            ($kind !== 'contact' && !Trees::management($member) && !(bool) $member['export_allowed']) ||
+            ($kind !== 'contact' && !Trees::canExport($member)) ||
             $status === 'authority-invalidated'
         ) {
             $item['status'] = 'authority-invalidated';

@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { fixture, good, grant, key, login, person, request, tree } from './helpers.js';
+import { endpoint, fixture, good, grant, key, login, person, request, tree } from './helpers.js';
 
 test('all tree roles keep outbound reviews behind export and all-target visibility', async ({
   page,
   browser,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(150000);
   await login(page);
   const tr = await tree(page);
   const deceased = await person(page, tr.id, 'Fictional deceased researcher', { livingStatus: 'deceased' });
@@ -30,6 +31,22 @@ test('all tree roles keep outbound reviews behind export and all-target visibili
     },
     201,
   );
+  const family = `/trees/${tr.id}`;
+  const image = readFileSync('tests/fixtures/exif-orientation-1.jpg');
+  const media = [];
+  for (const member of [deceased, hidden]) {
+    const response = await page.request.post(endpoint + family + '/media', {
+      headers: { requesttoken: await page.evaluate(() => window.OC.requestToken) },
+      multipart: {
+        file: { name: 'fictional.jpg', mimeType: 'image/jpeg', buffer: image },
+        requestId: key(),
+        visibility: 'members',
+        personId: member.id,
+      },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+    media.push(await response.json());
+  }
   for (const [user, role] of [
     ['stb_viewer', 'viewer'],
     ['stb_editor', 'editor'],
@@ -54,6 +71,29 @@ test('all tree roles keep outbound reviews behind export and all-target visibili
       expect(tasks.available && tasks.items.length).toBeTruthy();
       expect(calendars.available && calendars.items.length).toBeTruthy();
       collections.set(user, { task: tasks.items[0].uri, calendar: calendars.items[0].uri });
+    }
+    const previewExport = (actor) => request(actor, family + '/exports/preview', 'POST', { options: {} });
+    for (const [user, actor] of actors) {
+      const isManagement = ['stb_owner', 'stb_manager'].includes(user);
+      const isMember = user !== 'stb_outsider';
+      const listing = await request(actor, family + '/media');
+      expect(listing.status, user).toBe(isMember ? 200 : 404);
+      if (isMember) {
+        expect(listing.body.items.map(({ id }) => id).sort()).toEqual(
+          (isManagement ? media : media.slice(0, 1)).map(({ id }) => id).sort(),
+        );
+        expect(listing.body.nextPage).toBeNull();
+        expect((await good(actor, family)).canExport).toBe(isManagement);
+      }
+      for (const [index, medium] of media.entries()) {
+        for (const suffix of ['', '/original', '/preview']) {
+          const direct = await actor.request.get(`${endpoint}${family}/media/${medium.id}${suffix}`);
+          expect(direct.status(), `${user} ${index} ${suffix}`).toBe(
+            isMember && (index === 0 || isManagement) ? 200 : 404,
+          );
+        }
+      }
+      expect((await previewExport(actor)).status).toBe(isManagement ? 200 : isMember ? 403 : 404);
     }
     const taskReview = (actor, user, sourceId, extra = {}) =>
       request(actor, `/trees/${tr.id}/tasks/review`, 'POST', {
@@ -99,6 +139,8 @@ test('all tree roles keep outbound reviews behind export and all-target visibili
     }
     const revision = (await good(page, `/trees/${tr.id}`)).revision;
     for (const user of ['stb_viewer', 'stb_editor']) {
+      expect((await good(actors.get(user), family)).canExport).toBe(true);
+      expect((await previewExport(actors.get(user))).status).toBe(200);
       expect((await taskReview(actors.get(user), user, deceased.id)).status).toBe(200);
       expect((await calendarReview(actors.get(user), user, deceased.id)).status).toBe(200);
       expect((await taskReview(actors.get(user), user, living.id)).status).toBe(422);

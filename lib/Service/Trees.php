@@ -32,6 +32,10 @@ final class Trees
     {
         return in_array($m['role'], ['manager', 'owner'], true);
     }
+    public static function canExport(array $membership): bool
+    {
+        return self::management($membership) || (bool) $membership['export_allowed'];
+    }
     public function list(string $actor): array
     {
         $this->active($actor);
@@ -50,7 +54,7 @@ final class Trees
             'description' => $r['description'],
             'revision' => (int) $r['revision'],
             'role' => $r['role'],
-            'canExport' => in_array($r['role'], ['manager', 'owner'], true) || (bool) $r['export_allowed'],
+            'canExport' => self::canExport($r),
             'homeId' => $r['home_id'],
             'updatedAt' => (int) $r['updated_at'],
         ];

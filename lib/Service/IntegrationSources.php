@@ -28,7 +28,7 @@ final class IntegrationSources
             throw Problem::missing();
         }
         $member = $this->trees->access($tree, $actor);
-        if (!Trees::management($member) && !(bool) $member['export_allowed']) {
+        if (!Trees::canExport($member)) {
             throw new Problem('forbidden', 'Export permission is required to copy genealogy details.', 403);
         }
         $people = [];

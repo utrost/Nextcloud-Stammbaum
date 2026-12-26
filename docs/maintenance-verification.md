@@ -6,3 +6,4 @@ The alpha.34 maintenance work preserves the specification archived in `docs/inti
 | --- | --- | --- |
 | [#103](https://github.com/utrost/Nextcloud-Stammbaum/issues/103) | `c968a98d59115d127cef02ccccbfeec7f19ae1b5a0aada287d4fc761001107f2` | Browser and Node checks covered malformed failures, private downloads, CSRF, expired sessions, and unexpected error logging. |
 | [#104](https://github.com/utrost/Nextcloud-Stammbaum/issues/104) | `ffb2f7848bf552e95548108577ddde2e1f4d4e70580095d477b94427ab925f74` | English and German conflict journeys passed on the feature candidate. A Node check inspects catalog keys before JavaScript can discard duplicates. |
+| [#105](https://github.com/utrost/Nextcloud-Stammbaum/issues/105) | `e0ac4ee3cf8a3ecf8b3398f892753a9f3f8b84819027c2190469ae39474e9c1c` | The role and visibility matrix exercises gallery, detail, originals, previews, export and integration review with the same fictional records. |
