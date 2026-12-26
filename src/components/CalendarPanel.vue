@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { api, userId } from '../api.js';
+import { api } from '../api.js';
+import { useCalendarCollections } from '../calendarCollections.js';
 import { requestId, personName } from '../domain.js';
 import { t } from '../i18n.js';
 import { captureCreatedEtag } from '../integrations.js';
@@ -18,16 +19,23 @@ const managementWarning = computed(
     origin.value?.visibility === 'management' ||
     originPeople.value.some((p) => p?.visibility === 'management'),
 );
-const selectedAudience = computed(
-  () => collections.value.find((item) => item.uri === collection.value)?.audience || 'unknown',
-);
+const {
+  collections,
+  readOnlyCount,
+  nextCollectionPage,
+  collection,
+  selectedAudience,
+  loadCollections,
+  clearCollections,
+} = useCalendarCollections({
+  path: '/integrations/calendar/collections',
+  component: 'VEVENT',
+  unavailable: 'Nextcloud Calendar is not available for this account.',
+  loadError: 'Calendars could not be loaded. Try again.',
+});
 const open = ref(false),
   busy = ref(false),
   error = ref(''),
-  collections = ref([]),
-  readOnlyCount = ref(0),
-  nextCollectionPage = ref(null),
-  collection = ref(''),
   mode = ref('appointment'),
   anniversaryKind = ref('birth'),
   title = ref(''),
@@ -42,36 +50,9 @@ const open = ref(false),
   acknowledgedDuplicate = ref(false),
   links = ref([]);
 const calendarUrl = `${window.OC?.getRootPath?.() || window.OC?.webroot || ''}/index.php/apps/calendar/`;
-const davRoot = () =>
-  `${window.OC?.getRootPath?.() || window.OC?.webroot || ''}/remote.php/dav/calendars/${encodeURIComponent(userId)}`;
 let key = requestId(),
   sequence = 0,
   reviewSequence = 0;
-
-async function discoverEventCalendars(items) {
-  const response = await fetch(`${davRoot()}/`, {
-    method: 'PROPFIND',
-    credentials: 'same-origin',
-    headers: {
-      Depth: '1',
-      'Content-Type': 'application/xml; charset=utf-8',
-      requesttoken: window.OC?.requestToken || document.getElementById('stammbaum-app')?.dataset.requestToken,
-    },
-    body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:supported-calendar-component-set/></d:prop></d:propfind>',
-  });
-  if (response.status !== 207) throw new Error('Calendars could not be loaded. Try again.');
-  const xml = new DOMParser().parseFromString(await response.text(), 'application/xml');
-  if (xml.querySelector('parsererror')) throw new Error('Calendars could not be loaded. Try again.');
-  const available = new Set();
-  for (const node of xml.getElementsByTagNameNS('DAV:', 'response')) {
-    const href = node.getElementsByTagNameNS('DAV:', 'href')[0]?.textContent || '';
-    const path = new URL(href, window.location.origin).pathname;
-    const uri = decodeURIComponent(path.replace(/\/$/, '').split('/').pop() || '');
-    const components = [...node.getElementsByTagNameNS('urn:ietf:params:xml:ns:caldav', 'comp')];
-    if (components.some((component) => component.getAttribute('name') === 'VEVENT')) available.add(uri);
-  }
-  return items.filter((item) => available.has(item.uri));
-}
 
 async function loadLinks() {
   const treeId = props.treeId,
@@ -95,17 +76,7 @@ async function toggle() {
   error.value = '';
   title.value ||= `${t('Family appointment')}: ${originLabel.value}`;
   try {
-    const result = await api('/integrations/calendar/collections?page=0');
-    if (!result.available) throw new Error('Nextcloud Calendar is not available for this account.');
-    if (seq !== sequence) return;
-    const detected = await discoverEventCalendars([...result.items, ...(result.readOnlyItems || [])]);
-    if (seq !== sequence) return;
-    collections.value = detected.filter((item) => item.state !== 'read-only');
-    readOnlyCount.value = detected.length - collections.value.length;
-    nextCollectionPage.value = result.nextPage;
-    if (!collections.value.some((c) => c.uri === collection.value))
-      collection.value = collections.value[0]?.uri || '';
-    await loadLinks();
+    if (await loadCollections(0, () => seq === sequence)) await loadLinks();
   } catch (e) {
     if (seq === sequence) error.value = t(e.message);
   } finally {
@@ -120,18 +91,7 @@ async function loadMoreCollections() {
   busy.value = true;
   error.value = '';
   try {
-    const result = await api(`/integrations/calendar/collections?page=${next}`);
-    if (!result.available) throw new Error('Nextcloud Calendar is not available for this account.');
-    const detected = await discoverEventCalendars([...result.items, ...(result.readOnlyItems || [])]);
-    if (seq !== sequence) return;
-    const seen = new Set(collections.value.map((item) => item.uri));
-    collections.value = [
-      ...collections.value,
-      ...detected.filter((item) => item.state !== 'read-only' && !seen.has(item.uri)),
-    ];
-    readOnlyCount.value += detected.filter((item) => item.state === 'read-only').length;
-    nextCollectionPage.value = result.nextPage;
-    if (!collection.value) collection.value = collections.value[0]?.uri || '';
+    await loadCollections(next, () => seq === sequence);
   } catch (e) {
     if (seq === sequence) error.value = t(e.message);
   } finally {
@@ -146,9 +106,7 @@ watch(
     reviewSequence++;
     open.value = false;
     busy.value = false;
-    collections.value = [];
-    readOnlyCount.value = 0;
-    nextCollectionPage.value = null;
+    clearCollections();
     review.value = null;
     links.value = [];
     mode.value = 'appointment';

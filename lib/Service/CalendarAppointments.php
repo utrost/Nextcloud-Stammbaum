@@ -5,11 +5,8 @@ namespace OCA\Stammbaum\Service;
 use DateInterval;
 use DateTimeImmutable;
 use DateTimeZone;
-use OCP\App\IAppManager;
-use OCP\Calendar\{ICalendar, ICalendarIsShared, ICreateFromString, IManager};
-use OCP\Constants;
+use OCP\Calendar\ICalendar;
 use OCP\IURLGenerator;
-use OCP\IUserManager;
 
 /** Explicit, account-owned VEVENT publication through Nextcloud's public calendar interface. */
 final class CalendarAppointments
@@ -17,9 +14,7 @@ final class CalendarAppointments
     public function __construct(
         private Store $store,
         private Trees $trees,
-        private IManager $calendars,
-        private IAppManager $apps,
-        private IUserManager $users,
+        private CalendarCollections $destinations,
         private IURLGenerator $urls,
         private ContactLinks $contacts,
         private ConnectionIdentity $identity,
@@ -28,71 +23,12 @@ final class CalendarAppointments
 
     private function calendar(string $actor, string $uri): ICalendar
     {
-        if (!preg_match('/\A[a-zA-Z0-9_.-]{1,160}\z/D', $uri) || str_starts_with($uri, 'contact_birthdays')) {
-            throw Problem::missing();
-        }
-        $user = $this->users->get($actor);
-        if (!$user || !$this->apps->isEnabledForUser('calendar', $user)) {
-            throw new Problem('unavailable', 'Nextcloud Calendar is not available for this account.', 409);
-        }
-        foreach ($this->calendars->getCalendarsForPrincipal('principals/users/' . $actor, [$uri]) as $c) {
-            if (
-                $c->getUri() === $uri &&
-                !$c->isDeleted() &&
-                $c instanceof ICreateFromString &&
-                $c->getPermissions() & Constants::PERMISSION_CREATE
-            ) {
-                return $c;
-            }
-        }
-        throw Problem::missing();
+        return $this->destinations->writable($actor, $uri, true);
     }
 
     public function collections(string $actor, int $page = 0): array
     {
-        if ($page < 0 || $page > 10000) {
-            throw new Problem('validation', 'Choose an available calendar page.');
-        }
-        $this->trees->active($actor);
-        $user = $this->users->get($actor);
-        if (!$user || !$this->apps->isEnabledForUser('calendar', $user)) {
-            return ['available' => false, 'items' => [], 'readOnlyItems' => [], 'nextPage' => null];
-        }
-        $items = [];
-        $readOnly = [];
-        $choices = [];
-        foreach ($this->calendars->getCalendarsForPrincipal('principals/users/' . $actor) as $c) {
-            if (
-                $c->isDeleted() ||
-                !($c instanceof ICreateFromString) ||
-                !preg_match('/\A[a-zA-Z0-9_.-]{1,160}\z/D', $c->getUri()) ||
-                str_starts_with($c->getUri(), 'contact_birthdays')
-            ) {
-                continue;
-            }
-            $choices[] = $c;
-        }
-        usort($choices, fn($a, $b) => strcmp($a->getUri(), $b->getUri()));
-        foreach (array_slice($choices, $page * 50, 50) as $c) {
-            $entry = [
-                'uri' => $c->getUri(),
-                'name' => $c->getDisplayName() ?: $c->getUri(),
-                'audience' =>
-                    $c instanceof ICalendarIsShared && $c->isShared() ? 'shared-with-me' : 'unknown',
-                'componentCheck' => 'authenticated-dav',
-            ];
-            if ($c->getPermissions() & Constants::PERMISSION_CREATE) {
-                $items[] = $entry;
-            } else {
-                $readOnly[] = $entry + ['state' => 'read-only'];
-            }
-        }
-        return [
-            'available' => true,
-            'items' => $items,
-            'readOnlyItems' => $readOnly,
-            'nextPage' => count($choices) > ($page + 1) * 50 ? $page + 1 : null,
-        ];
+        return $this->destinations->collections($actor, $page, true);
     }
 
     private static function date(string $value): DateTimeImmutable
@@ -257,15 +193,6 @@ final class CalendarAppointments
         ];
     }
 
-    private static function escape(string $value): string
-    {
-        return str_replace(
-            ['\\', "\r\n", "\r", "\n", ';', ','],
-            ['\\\\', '\\n', '\\n', '\\n', '\\;', '\\,'],
-            $value,
-        );
-    }
-
     private static function ics(string $id, array $r, string $backlink): string
     {
         $date = self::date($r['date']);
@@ -276,11 +203,11 @@ final class CalendarAppointments
             'BEGIN:VEVENT',
             'UID:stb-event-' . $id . '@stammbaum.nextcloud',
             'DTSTAMP:' . gmdate('Ymd\THis\Z'),
-            'SUMMARY:' . self::escape($r['title']),
-            'DESCRIPTION:' . self::escape($backlink),
+            'SUMMARY:' . CalendarText::escape($r['title']),
+            'DESCRIPTION:' . CalendarText::escape($backlink),
         ];
         if ($r['location'] !== '') {
-            $lines[] = 'LOCATION:' . self::escape($r['location']);
+            $lines[] = 'LOCATION:' . CalendarText::escape($r['location']);
         }
         if ($r['time'] !== '') {
             $utc = self::timedStart($r['date'], $r['time'], $r['timezone'])->setTimezone(
@@ -301,17 +228,7 @@ final class CalendarAppointments
         }
         $lines[] = 'END:VEVENT';
         $lines[] = 'END:VCALENDAR';
-        $folded = [];
-        foreach ($lines as $line) {
-            $first = true;
-            do {
-                $part = mb_strcut($line, 0, $first ? 75 : 74, 'UTF-8');
-                $folded[] = ($first ? '' : ' ') . $part;
-                $line = substr($line, strlen($part));
-                $first = false;
-            } while ($line !== '');
-        }
-        return implode("\r\n", $folded) . "\r\n";
+        return CalendarText::fold($lines);
     }
 
     private function found(ICalendar $c, string $id): bool
