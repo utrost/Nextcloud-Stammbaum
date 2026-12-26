@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/../../lib/Service/Problem.php';
 require __DIR__ . '/../../lib/Service/Values.php';
 require __DIR__ . '/../../lib/Service/Store.php';
+require __DIR__ . '/../../lib/Service/GedcomStructure.php';
 require __DIR__ . '/../../lib/Service/Gedcom.php';
 use OCA\Stammbaum\Service\Gedcom;
 function check(bool $v, string $message): void
@@ -339,3 +340,22 @@ check(
     ) === 1,
     'attribute Y remains literal wording rather than an event marker',
 );
+
+// Captured before extracting structural parsing. Include nodes, byte offsets,
+// diagnostics, mapped values and confirmation hashes, not only person counts.
+$expectedProfiles = [
+    'nc-gedcom-551-alpha1' => '6d0d30c0dcc8dba18c27af335db9a1737a2d0dbab2731d77df40b63fa48ad8a2',
+    'nc-gedcom-551-alpha2' => 'e4ccfb8e19a51982b6124ed5911a7404d992c4cafb8c362d958a983d2ae28371',
+    'nc-gedcom-551-alpha3' => 'd8984874391c04fb76a56955dd1893ff4115285c276cce73a2517942bd21176f',
+    'nc-gedcom-551-alpha4' => '4e3fdedf3ea2addde85916c9f752ba73b7cb367387a92d914c7d677ef172ca9d',
+];
+foreach ($expectedProfiles as $profile => $expected) {
+    $values = [];
+    foreach (glob(__DIR__ . '/../fixtures/*.ged') as $file) {
+        $values[basename($file)] = $parser->analyze(file_get_contents($file), $profile);
+    }
+    check(
+        hash('sha256', json_encode($values, JSON_THROW_ON_ERROR)) === $expected,
+        $profile . ' fixture output remains stable',
+    );
+}
