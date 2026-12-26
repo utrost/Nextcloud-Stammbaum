@@ -23,3 +23,5 @@ Use [operations](operations.md) for the exact build, disposable fixture, migrati
 | Verification | Service, package, migration, HTTP and Playwright tests using disposable fictional fixtures. | I07–I09 |
 
 Do not copy another app's ownership gate, file-deletion behavior or browser fixtures wholesale. Test the privacy and lifecycle rules that are specific to genealogy. Run the [backup and restore exercise](operations.md#consistent-recovery-boundary) separately from the main browser suite. It verifies the current recovery behavior on fictional data. Webhook signing-key recovery and full recovery acceptance remain [open](https://github.com/utrost/Nextcloud-Stammbaum/issues/45).
+
+CI reports package and contract checks, isolated recovery, and browser/integration validation separately. The recovery and browser jobs install the same archive with its checksum on independent disposable fixtures. Uploaded browser results contain the report and selected screenshots. Database snapshots, credentials and traces stay in the fixture job.

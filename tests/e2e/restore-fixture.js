@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fixture } from './helpers.js';
+import { fixtureExec } from './fixture-runtime.js';
 
 const source = 'stammbaum-iteration-nc';
 const sourceDb = 'stammbaum-iteration-db';
@@ -55,7 +56,7 @@ export function sourcePhp(...args) {
 const sourceOcc = (...args) => sourcePhp('occ', ...args);
 
 export function sourcePhpWithInput(args, input) {
-  return runPhp(source, args, input);
+  return fixtureExec(['php', ...args], { input });
 }
 
 function runPhp(container, args, input) {

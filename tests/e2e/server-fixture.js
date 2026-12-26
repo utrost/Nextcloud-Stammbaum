@@ -1,11 +1,22 @@
-import { execFileSync } from 'node:child_process';
+import { fixtureExec } from './fixture-runtime.js';
 // This helper is deliberately pinned to the disposable fixture.
 export function fixtureDatabase(sql, params = [], read = false) {
-  const encoded = Buffer.from(JSON.stringify({ sql, params, read })).toString('base64');
-  const code = `define('OC_CONSOLE', true);require '/var/www/html/lib/base.php';$p=json_decode(base64_decode('${encoded}'),true);$db=\\OCP\\Server::get(\\OCP\\IDBConnection::class);$r=$p['read']?$db->executeQuery($p['sql'],$p['params'])->fetchAllAssociative():$db->executeStatement($p['sql'],$p['params']);echo json_encode($r);`;
-  return JSON.parse(
-    execFileSync('docker', ['exec', '-u', 'www-data', 'stammbaum-iteration-nc', 'php', '-r', code], {
-      encoding: 'utf8',
-    }),
+  const outcome = fixtureExec(
+    [
+      'php',
+      '-r',
+      `
+    define('OC_CONSOLE', true);
+    require '/var/www/html/lib/base.php';
+    $request = json_decode(file_get_contents('php://stdin'), true, 32, JSON_THROW_ON_ERROR);
+    $db = \\OCP\\Server::get(\\OCP\\IDBConnection::class);
+    $result = $request['read']
+      ? $db->executeQuery($request['sql'], $request['params'])->fetchAllAssociative()
+      : $db->executeStatement($request['sql'], $request['params']);
+    echo json_encode($result, JSON_THROW_ON_ERROR);
+  `,
+    ],
+    { input: JSON.stringify({ sql, params, read }) },
   );
+  return JSON.parse(outcome);
 }
