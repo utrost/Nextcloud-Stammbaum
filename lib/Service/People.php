@@ -28,6 +28,31 @@ final class People
         }
         return $r;
     }
+    /** Visible people for an already authorized list, keyed by person ID. */
+    public function visibleByIds(string $tree, array $ids, array $membership): array
+    {
+        if (!$ids) {
+            return [];
+        }
+        $people = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+            $filter = Trees::management($membership) ? '' : " AND visibility = 'members'";
+            foreach (
+                $this->store->rows(
+                    'SELECT * FROM *PREFIX*stb_people WHERE tree_id = ? AND deleted = 0 AND id IN (' .
+                        $placeholders .
+                        ')' .
+                        $filter,
+                    [$tree, ...$chunk],
+                )
+                as $row
+            ) {
+                $people[$row['id']] = $this->dto($row);
+            }
+        }
+        return $people;
+    }
     public function dto(array $r): array
     {
         $data = json_decode($r['data_json'], true, 32, JSON_THROW_ON_ERROR);
