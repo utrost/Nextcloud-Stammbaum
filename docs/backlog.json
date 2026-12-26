@@ -2060,6 +2060,132 @@
       ],
       "number": 86,
       "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/86"
+    },
+    {
+      "key": "MAINT-HTTP",
+      "title": "Unify HTTP responses and client errors",
+      "dependencies": [],
+      "body": "<!-- stammbaum-followup:MAINT-HTTP -->\n\n## Outcome\n\nUse a shared response formatter for the nine API controllers and normalize malformed or empty browser API failures.\n\n## Scope\n\nPreserve route authentication, CSRF, request validation, existing error codes and details, Retry-After, and private download behavior. Use consistent private cache and content-type headers. Log unexpected failures using operation and exception type only.\n\n## Verification\n\nExercise JSON null, empty and HTML failures, structured rate limits, authentication expiry, CSRF and private download headers. Verify safe unexpected-error logging.\n\nRelated issues: #41, #46. Maintenance work, separate from parity issue completion.\n",
+      "deferred": false,
+      "milestone": null,
+      "labels": [
+        "bug",
+        "area:platform"
+      ],
+      "number": 103,
+      "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/103"
+    },
+    {
+      "key": "MAINT-CONFLICT",
+      "title": "Replace raw editor conflict output and fix translation drift",
+      "dependencies": [],
+      "body": "<!-- stammbaum-followup:MAINT-CONFLICT -->\n\n## Outcome\n\nShow meaningful draft and saved values in evidence, record and family-context conflicts. Reuse the person workspace assertion display for evidence targets.\n\n## Scope\n\nPreserve drafts and deliberate reconciliation against the current revision. Resolve duplicate German catalog keys and check duplicates at source level.\n\n## Verification\n\nExercise the three editors in English and German, including stale drafts, permission changes and keyboard access.\n\nRelated issues: #29, #43, #44. Maintenance work, separate from parity issue completion.\n",
+      "deferred": false,
+      "milestone": null,
+      "labels": [
+        "enhancement",
+        "area:workspace"
+      ],
+      "number": 104,
+      "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/104"
+    },
+    {
+      "key": "MAINT-ACCESS",
+      "title": "Consolidate export grants and verify equivalent read surfaces",
+      "dependencies": [],
+      "body": "<!-- stammbaum-followup:MAINT-ACCESS -->\n\n## Outcome\n\nShare the export grant predicate across capabilities, exports, integration review and connection state.\n\n## Scope\n\nKeep privacy filtering before pagination and authorization on direct reads. Preserve unavailable-record responses, membership freshness and opaque retained receipts.\n\n## Verification\n\nRun shared role and visibility fixtures through lists, details, downloads, previews, exports and reviewed integration operations.\n\nRelated issues: #10, #11, #46. Maintenance work, separate from parity issue completion.\n",
+      "deferred": false,
+      "milestone": null,
+      "labels": [
+        "enhancement",
+        "area:access"
+      ],
+      "number": 105,
+      "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/105"
+    },
+    {
+      "key": "MAINT-GRAPH",
+      "title": "Extract graph navigation state from the Vue app shell",
+      "dependencies": [],
+      "body": "<!-- stammbaum-followup:MAINT-GRAPH -->\n\n## Outcome\n\nGive the graph workspace ownership of focus, selection, camera, expansions, branch history and request freshness.\n\n## Scope\n\nKeep session, routing and draft coordination in the shell. Reject stale results before applying data, fallback navigation or errors.\n\n## Verification\n\nExercise delayed tree switches, previous branch restoration, graph retry, session loss and draft protection.\n\nRelated issues: #26, #27, #28, #29. Maintenance work, separate from parity issue completion.\n",
+      "deferred": false,
+      "milestone": null,
+      "labels": [
+        "enhancement",
+        "area:workspace"
+      ],
+      "number": 106,
+      "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/106"
+    },
+    {
+      "key": "MAINT-COLLECTIONS",
+      "title": "Share Calendar and Tasks collection discovery and paging",
+      "dependencies": [],
+      "body": "<!-- stammbaum-followup:MAINT-COLLECTIONS -->\n\n## Outcome\n\nShare server collection discovery and paging, frontend collection loading and selection, and iCalendar text escaping.\n\n## Scope\n\nKeep Calendar and Tasks writes, permissions, and source review checks separate.\n\n## Verification\n\nVerify paging, read-only and incompatible collections, app absence, localized failures and revoked authority.\n\nRelated issues: #81, #83, #84, #86. Maintenance work, separate from parity issue completion.\n",
+      "deferred": false,
+      "milestone": null,
+      "labels": [
+        "enhancement",
+        "area:integrations-delivery"
+      ],
+      "number": 107,
+      "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/107"
+    },
+    {
+      "key": "MAINT-MEDIA",
+      "title": "Separate original media storage and batch authorized gallery reads",
+      "dependencies": [],
+      "body": "<!-- stammbaum-followup:MAINT-MEDIA -->\n\n## Outcome\n\nExtract original reservation, storage and verification behind a narrow service. Batch related gallery data after the authorized page query.\n\n## Scope\n\nKeep quota accounting, retry semantics, write ordering, and final reauthorization. Preserve gallery output, thumbnails, crops, trash and immutable originals.\n\n## Verification\n\nCompare query counts on the same fictional 25-item gallery before and after the change. Verify private previews, metadata, trash, and unchanged original bytes.\n\nRelated issues: #5, #11, #33, #46. Maintenance work, separate from parity issue completion.\n",
+      "deferred": false,
+      "milestone": null,
+      "labels": [
+        "enhancement",
+        "area:media-exchange"
+      ],
+      "number": 108,
+      "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/108"
+    },
+    {
+      "key": "MAINT-GEDCOM",
+      "title": "Separate GEDCOM structural parsing, export projection and rendering",
+      "dependencies": [],
+      "body": "<!-- stammbaum-followup:MAINT-GEDCOM -->\n\n## Outcome\n\nSeparate export projection from rendering and import structural parsing from semantic mapping.\n\n## Scope\n\nPreserve existing service entry points, the activation transaction, and all four supported import profiles.\n\n## Verification\n\nCompare plans, diagnostics, hashes and preserved nodes on each profile. Verify byte and report stability for representative exports and run privacy, capacity and atomic activation regressions.\n\nRelated issues: #35, #36, #37, #38. Maintenance work, separate from parity issue completion.\n",
+      "deferred": false,
+      "milestone": null,
+      "labels": [
+        "enhancement",
+        "area:media-exchange"
+      ],
+      "number": 109,
+      "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/109"
+    },
+    {
+      "key": "MAINT-CSS",
+      "title": "Consolidate workspace stylesheet ownership and overrides",
+      "dependencies": [],
+      "body": "<!-- stammbaum-followup:MAINT-CSS -->\n\n## Outcome\n\nConsolidate overlapping root, tabs and graph styles. Move workspace-specific rules to the owning components where computed styles stay consistent.\n\n## Scope\n\nPreserve Nextcloud theming, layout and focus appearance.\n\n## Verification\n\nVerify light and dark screenshots, keyboard focus, and layouts at 1440, 390 and 320 pixels.\n\nRelated issues: #44. Maintenance work, separate from parity issue completion.\n",
+      "deferred": false,
+      "milestone": null,
+      "labels": [
+        "enhancement",
+        "area:workspace"
+      ],
+      "number": 110,
+      "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/110"
+    },
+    {
+      "key": "MAINT-CI",
+      "title": "Separate CI results and share disposable fixture helpers",
+      "dependencies": [],
+      "body": "<!-- stammbaum-followup:MAINT-CI -->\n\n## Outcome\n\nShare disposable Docker and account operations and reuse fixture setup for optional-app scenarios. Give package, restore and browser validation separate CI jobs.\n\n## Scope\n\nPass the same verified package between jobs. Isolate fixture mutations and exclude secrets, backups and traces from uploaded artifacts.\n\n## Verification\n\nVerify clean package build, isolated recovery, main browser coverage, optional-app absence and the final uploaded artifact contents.\n\nRelated issues: #45, #46, #47, #48, #86. Maintenance work, separate from parity issue completion.\n",
+      "deferred": false,
+      "milestone": null,
+      "labels": [
+        "enhancement",
+        "area:platform"
+      ],
+      "number": 111,
+      "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/111"
     }
   ]
 }

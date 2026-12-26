@@ -1,54 +1,26 @@
 <?php
 declare(strict_types=1);
 namespace OCA\Stammbaum\Controller;
-use OCA\Stammbaum\Service\{Imports, Problem};
-use OCP\AppFramework\Controller;
-use OCP\AppFramework\Http\{JSONResponse, DataDownloadResponse, Response};
+use OCA\Stammbaum\Service\Imports;
+use OCP\AppFramework\Http\{DataDownloadResponse, Response};
 use OCP\AppFramework\Http\Attribute\{NoAdminRequired, NoCSRFRequired};
 use OCP\{IRequest, IUserSession};
 use Psr\Log\LoggerInterface;
-final class ImportController extends Controller
+final class ImportController extends SessionApiController
 {
+    protected const FAILURE = [
+        'error' => 'import_error',
+        'message' => 'The import operation failed. Refresh its status before retrying.',
+    ];
+
     public function __construct(
         string $appName,
         IRequest $request,
-        private IUserSession $session,
+        IUserSession $session,
         private Imports $imports,
-        private LoggerInterface $logger,
+        LoggerInterface $logger,
     ) {
-        parent::__construct($appName, $request);
-    }
-    private function respond(callable $fn, int $status = 200): Response
-    {
-        try {
-            $u = $this->session->getUser();
-            if (!$u || !$u->isEnabled()) {
-                throw new Problem('unauthenticated', 'Sign in to continue.', 401);
-            }
-            $value = $fn($u->getUID());
-            $r = $value instanceof Response ? $value : new JSONResponse($value, $status);
-        } catch (Problem $e) {
-            $r = new JSONResponse(
-                ['error' => $e->errorCode, 'message' => $e->getMessage(), 'details' => $e->details],
-                $e->status,
-            );
-        } catch (\Throwable $e) {
-            // Original content and exception messages must never enter host logs.
-            $this->logger->error('Stammbaum import request failed', [
-                'app' => 'stammbaum',
-                'exceptionType' => get_class($e),
-            ]);
-            $r = new JSONResponse(
-                [
-                    'error' => 'import_error',
-                    'message' => 'The import operation failed. Refresh its status before retrying.',
-                ],
-                500,
-            );
-        }
-        $r->addHeader('Cache-Control', 'private, no-store');
-        $r->addHeader('X-Content-Type-Options', 'nosniff');
-        return $r;
+        parent::__construct($appName, $request, $session, $logger);
     }
     private function body(): array
     {

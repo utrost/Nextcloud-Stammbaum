@@ -22,23 +22,21 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
     window.dispatchEvent(new Event('stammbaum:auth-expired'));
     throw Object.assign(new Error('Sign in to continue.'), { status: 401 });
   }
-  let data;
-  try {
-    data = await response.json();
-  } catch {
+  const data = await response.json().catch(() => undefined);
+  if (!response.ok || data === undefined) {
     if (response.status === 401) window.dispatchEvent(new Event('stammbaum:auth-expired'));
+    const message = typeof data?.message === 'string' && data.message;
     throw Object.assign(
-      new Error(response.status === 401 ? 'Sign in to continue.' : 'Loading failed. Please try again.'),
-      { status: response.status },
+      new Error(
+        message || (response.status === 401 ? 'Sign in to continue.' : 'Loading failed. Please try again.'),
+      ),
+      {
+        status: response.status,
+        code: typeof data?.error === 'string' ? data.error : undefined,
+        details: data?.details,
+        retryAfter: response.headers.get('Retry-After'),
+      },
     );
-  }
-  if (!response.ok) {
-    if (response.status === 401) window.dispatchEvent(new Event('stammbaum:auth-expired'));
-    throw Object.assign(new Error(data.message || 'Loading failed. Please try again.'), {
-      status: response.status,
-      code: data.error,
-      details: data.details,
-    });
   }
   return data;
 }
