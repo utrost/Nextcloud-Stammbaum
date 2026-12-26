@@ -1,32 +1,23 @@
 <?php
 declare(strict_types=1);
 namespace OCA\Stammbaum\Service;
-use OCP\Files\{IAppData, IRootFolder, File, NotFoundException};
-use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\Files\{IRootFolder, File, NotFoundException};
 final class Media
 {
     public const MAX_BYTES = 10485760,
-        QUOTA = 1073741824;
+        QUOTA = MediaOriginals::QUOTA;
     private array $orientationCache = [];
     public function __construct(
         private Store $store,
         private Trees $trees,
         private People $people,
-        private IAppData $appData,
+        private MediaOriginals $originals,
         private IRootFolder $rootFolder,
         private PreviewCache $previews,
         private PdfPreview $pdf,
         private MediaMetadata $metadata,
         private Records $records,
     ) {}
-    private function folder(): ISimpleFolder
-    {
-        try {
-            return $this->appData->getFolder('originals');
-        } catch (NotFoundException) {
-            return $this->appData->newFolder('originals');
-        }
-    }
     private function row(string $tree, string $id, array $m, bool $pending = false): array
     {
         $r = $this->store->one('SELECT * FROM *PREFIX*stb_media WHERE tree_id = ? AND id = ?', [$tree, $id]);
@@ -37,27 +28,83 @@ final class Media
         ) {
             throw Problem::missing();
         }
-        $r['assignments'] = array_map(function ($a) use ($tree, $m, $r) {
-            $p = $this->people->dto($this->people->row($tree, $a['person_id'], $m));
-            $crop = json_decode($a['crop_json'], true);
-            if (!isset($crop['space']) && $r['mime'] === 'image/jpeg' && $r['status'] === 'ready') {
-                $crop = ImageOrientation::crop($crop, $this->orientation($r));
+        $assignments = $this->store->rows(
+            'SELECT * FROM *PREFIX*stb_media_people WHERE media_id = ? ORDER BY person_id',
+            [$id],
+        );
+        return $this->hydrate(
+            $r,
+            $assignments,
+            fn(string $id) => $this->people->dto($this->people->row($tree, $id, $m)),
+            fn(string $id) => $this->metadata->linkedEvent($tree, $id, $m),
+        );
+    }
+
+    private function hydrate(array $row, array $assignments, callable $person, callable $event): array
+    {
+        $row['assignments'] = array_map(function (array $assignment) use ($row, $person) {
+            $crop = json_decode($assignment['crop_json'], true);
+            if (!isset($crop['space']) && $row['mime'] === 'image/jpeg' && $row['status'] === 'ready') {
+                $crop = ImageOrientation::crop($crop, $this->orientation($row));
             }
             unset($crop['space']);
             return [
-                'personId' => $a['person_id'],
-                'person' => $p,
-                'purpose' => $a['purpose'],
+                'personId' => $assignment['person_id'],
+                'person' => $person($assignment['person_id']),
+                'purpose' => $assignment['purpose'],
                 'crop' => $crop,
-                'preferred' => (bool) $a['preferred'],
+                'preferred' => (bool) $assignment['preferred'],
             ];
-        }, $this->store->rows(
-            'SELECT * FROM *PREFIX*stb_media_people WHERE media_id = ? ORDER BY person_id',
-            [$id],
-        ));
-        $r['metadata'] = $this->metadata->read($tree, $r, $m);
-        return $r;
+        }, $assignments);
+        $row['metadata'] = $this->metadata->hydrate(MediaMetadata::decode($row), $person, $event);
+        return $row;
     }
+
+    private function hydrateGallery(string $tree, array $rows, array $member): array
+    {
+        if (!$rows) {
+            return [];
+        }
+        $ids = array_column($rows, 'id');
+        $assignments = [];
+        $peopleIds = [];
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        foreach (
+            $this->store->rows(
+                'SELECT * FROM *PREFIX*stb_media_people WHERE media_id IN (' .
+                    $placeholders .
+                    ') ORDER BY media_id, person_id',
+                $ids,
+            )
+            as $assignment
+        ) {
+            $assignments[$assignment['media_id']][] = $assignment;
+            $peopleIds[] = $assignment['person_id'];
+        }
+        foreach ($rows as $row) {
+            $peopleIds = array_merge(
+                $peopleIds,
+                array_column(MediaMetadata::decode($row)['people'], 'personId'),
+            );
+        }
+        $people = $this->people->visibleByIds(
+            $tree,
+            array_values(array_filter(array_unique($peopleIds))),
+            $member,
+        );
+        $events = [];
+        $person = fn(string $id) => $people[$id] ?? throw Problem::missing();
+        $event = function (string $id) use ($tree, $member, &$events) {
+            return $events[$id] ??= $this->metadata->linkedEvent($tree, $id, $member);
+        };
+        return array_map(
+            fn(array $row) => $this->dto(
+                $this->hydrate($row, $assignments[$row['id']] ?? [], $person, $event),
+            ),
+            $rows,
+        );
+    }
+
     private function dto(array $r): array
     {
         return [
@@ -132,17 +179,24 @@ final class Media
                 " AND EXISTS (SELECT 1 FROM *PREFIX*stb_media_refs x WHERE x.media_id = v.id AND x.kind = 'event' AND x.target_id = ?)";
             $params[] = $event;
         }
-        $rows = $this->store->rows(
-            'SELECT v.id FROM *PREFIX*stb_media v WHERE ' .
-                $where .
-                ' ORDER BY v.created_at DESC, v.id DESC LIMIT 26 OFFSET ' .
-                max(0, min(10000, $page)) * 25,
-            $params,
-        );
-        return [
-            'items' => array_map(fn($r) => $this->get($tree, $r['id'], $actor), array_slice($rows, 0, 25)),
-            'nextPage' => count($rows) > 25 ? $page + 1 : null,
-        ];
+        $pageQuery =
+            ' FROM *PREFIX*stb_media v WHERE ' .
+            $where .
+            ' ORDER BY v.created_at DESC, v.id DESC LIMIT 26 OFFSET ' .
+            max(0, min(10000, $page)) * 25;
+        $rows = $this->store->rows('SELECT v.*' . $pageQuery, $params);
+        $items = $this->hydrateGallery($tree, array_slice($rows, 0, 25), $m);
+        // Recheck the authorized page after hydration, including dependencies used for paging.
+        $current = $this->trees->access($tree, $actor);
+        $verified = $this->store->rows('SELECT v.id, v.revision' . $pageQuery, $params);
+        if (
+            $current['id'] !== $m['id'] ||
+            (int) $current['revision'] !== (int) $m['revision'] ||
+            array_column($verified, 'revision', 'id') !== array_column($rows, 'revision', 'id')
+        ) {
+            throw Problem::missing();
+        }
+        return ['items' => $items, 'nextPage' => count($rows) > 25 ? $page + 1 : null];
     }
     public function trash(string $tree, string $actor, int $page = 0): array
     {
@@ -386,54 +440,15 @@ final class Media
                     if ($referenceId !== '') {
                         $this->assertReferenceUnmatched($tree, $actor, $referenceId, $referenceField);
                     }
-                    $used =
-                        (int) ($this->store->one(
-                            'SELECT COALESCE(SUM(size),0) AS total FROM *PREFIX*stb_media',
-                        )['total'] ?? 0);
-                    if ($used + $f['size'] > self::QUOTA) {
-                        throw new Problem(
-                            'media_quota',
-                            'The installation’s 1 GiB original-media allowance is full.',
-                            507,
-                        );
-                    }
-                    $id = Store::id();
-                    $this->store->insert('stb_media', [
-                        'id' => $id,
-                        'tree_id' => $tree,
-                        'original_name' => $f['name'],
-                        'title' => $title,
-                        'mime' => $f['mime'],
-                        'sha256' => $f['sha256'],
-                        'file_key' => $id,
-                        'visibility' => $visibility,
-                        'status' => 'pending',
-                        'actor_id' => $actor,
-                        'actor_revision' => (int) $m['revision'],
-                        'size' => $f['size'],
-                        'created_at' => time(),
-                        'updated_at' => time(),
-                        'revision' => 1,
-                        'width' => $f['width'],
-                        'height' => $f['height'],
-                    ]);
-                    if ($person !== '') {
-                        $this->store->insert('stb_media_people', [
-                            'id' => Store::id(),
-                            'media_id' => $id,
-                            'person_id' => $person,
-                            'purpose' => 'attachment',
-                            'crop_json' => Store::json([
-                                'x' => 0,
-                                'y' => 0,
-                                'width' => 1,
-                                'height' => 1,
-                                'space' => 'oriented',
-                            ]),
-                            'preferred' => 0,
-                        ]);
-                    }
-                    return $id;
+                    return $this->originals->reserve(
+                        $tree,
+                        $actor,
+                        $f,
+                        $title,
+                        $visibility,
+                        $person,
+                        (int) $m['revision'],
+                    );
                 },
             );
         });
@@ -453,18 +468,7 @@ final class Media
             return $this->dto($r);
         }
         // Persist the reservation first: failed or interrupted writes remain accounted for.
-        $folder = $this->folder();
-        $stored = $folder->fileExists($r['file_key'])
-            ? $folder->getFile($r['file_key'])
-            : $folder->newFile($r['file_key']);
-        $stored->putContent($f['bytes']);
-        if (!hash_equals($r['sha256'], hash('sha256', $stored->getContent()))) {
-            throw new Problem(
-                'original_mismatch',
-                'Original verification failed; the media has not been published.',
-                500,
-            );
-        }
+        $this->originals->persist($r, $f['bytes']);
         return $this->store->write(function () use ($tree, $id, $actor, $sourceCheck, $b) {
             if ($sourceCheck) {
                 $sourceCheck();
@@ -834,14 +838,6 @@ final class Media
             );
         }
     }
-    private function originalBytes(array $row): string
-    {
-        $bytes = $this->folder()->getFile($row['file_key'])->getContent();
-        if (!hash_equals($row['sha256'], hash('sha256', $bytes))) {
-            throw new Problem('original_mismatch', 'The stored original failed its integrity check.', 500);
-        }
-        return $bytes;
-    }
     private function orientation(array $row, ?string $bytes = null): int
     {
         if ($row['mime'] !== 'image/jpeg') {
@@ -849,7 +845,7 @@ final class Media
         }
         $hash = $row['sha256'];
         return $this->orientationCache[$hash] ??= ImageOrientation::fromJpeg(
-            $bytes ?? $this->originalBytes($row),
+            $bytes ?? $this->originals->bytes($row),
         );
     }
     private function pdfPages(array $r, string $bytes, callable $authorize): int
@@ -865,7 +861,8 @@ final class Media
         $m = $this->trees->access($tree, $actor);
         $r = $this->row($tree, $id, $m);
         $check = fn() => $this->previewAuthority($tree, $id, $actor, $r, $m);
-        $pages = $r['mime'] === 'application/pdf' ? $this->pdfPages($r, $this->originalBytes($r), $check) : 1;
+        $pages =
+            $r['mime'] === 'application/pdf' ? $this->pdfPages($r, $this->originals->bytes($r), $check) : 1;
         $check();
         return ['pages' => $pages, 'revision' => (int) $r['revision'], 'mime' => $r['mime']];
     }
@@ -880,7 +877,7 @@ final class Media
     ): array {
         $m = $this->trees->access($tree, $actor);
         $r = $this->row($tree, $id, $m);
-        $bytes = $this->originalBytes($r);
+        $bytes = $this->originals->bytes($r);
         if (!$preview) {
             return ['bytes' => $bytes, 'name' => $r['original_name'], 'mime' => $r['mime']];
         }

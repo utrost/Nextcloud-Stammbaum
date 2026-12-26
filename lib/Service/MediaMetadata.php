@@ -83,23 +83,30 @@ final class MediaMetadata
         }
         return $d;
     }
-    public function read(string $tree, array $row, array $m): array
+    public static function decode(array $row): array
     {
-        $d = json_decode($row['metadata_json'] ?? 'null', true) ?? self::empty();
-        foreach ($d['people'] as &$p) {
-            if ($p['personId'] !== '') {
-                $p['person'] = $this->people->dto($this->people->row($tree, $p['personId'], $m));
+        return json_decode($row['metadata_json'] ?? 'null', true) ?? self::empty();
+    }
+    public function hydrate(array $metadata, callable $person, callable $event): array
+    {
+        foreach ($metadata['people'] as &$entry) {
+            if ($entry['personId'] !== '') {
+                $entry['person'] = $person($entry['personId']);
             }
         }
-        unset($p);
-        if ($d['eventId'] !== '') {
-            $event = $this->records->row($tree, $d['eventId'], $m);
-            if ($event['category'] !== 'event') {
-                throw Problem::missing();
-            }
-            $d['linkedEvent'] = $this->records->dto($event, $m);
+        unset($entry);
+        if ($metadata['eventId'] !== '') {
+            $metadata['linkedEvent'] = $event($metadata['eventId']);
         }
-        return $d;
+        return $metadata;
+    }
+    public function linkedEvent(string $tree, string $id, array $membership): array
+    {
+        $event = $this->records->row($tree, $id, $membership);
+        if ($event['category'] !== 'event') {
+            throw Problem::missing();
+        }
+        return $this->records->dto($event, $membership);
     }
     public function events(string $tree, string $actor, string $query, int $page, Trees $trees): array
     {
