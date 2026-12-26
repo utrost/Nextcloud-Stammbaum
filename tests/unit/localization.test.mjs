@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { parse } from '@babel/parser';
 import de from '../../src/translations/de.js';
 function files(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -22,5 +23,21 @@ test('literal UI labels and server validation messages have a German catalog ent
   assert.deepEqual(missing, []);
   for (const category of ['note', 'event', 'attribute', 'contact']) {
     assert.ok(Object.hasOwn(de, `New ${category}`));
+  }
+});
+
+test('German catalog source has one definition per translation', () => {
+  const source = readFileSync('src/translations/de.js', 'utf8');
+  const ast = parse(source, { sourceType: 'module' });
+  const catalog = ast.program.body.find((node) => node.type === 'ExportDefaultDeclaration').declaration;
+  assert.equal(catalog.type, 'ObjectExpression');
+  const seen = new Set();
+  for (const property of catalog.properties) {
+    assert.equal(property.type, 'ObjectProperty');
+    assert.equal(property.computed, false);
+    const key = property.key.name ?? property.key.value;
+    assert.equal(typeof key, 'string');
+    assert.ok(!seen.has(key), `Duplicate translation: ${key}`);
+    seen.add(key);
   }
 });

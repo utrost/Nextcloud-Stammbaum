@@ -1,0 +1,8 @@
+# Maintenance verification
+
+The alpha.34 maintenance work preserves the specification archived in `docs/intial-spec/`. The packaged app is tested with fictional accounts and records on Nextcloud 34.0.4 and MariaDB 11.8.9. Browser and recovery checks are recorded on the pull requests that deliver each increment.
+
+| Issue | Package SHA-256 | Additional local checks |
+| --- | --- | --- |
+| [#103](https://github.com/utrost/Nextcloud-Stammbaum/issues/103) | `c968a98d59115d127cef02ccccbfeec7f19ae1b5a0aada287d4fc761001107f2` | Browser and Node checks covered malformed failures, private downloads, CSRF, expired sessions, and unexpected error logging. |
+| [#104](https://github.com/utrost/Nextcloud-Stammbaum/issues/104) | `ffb2f7848bf552e95548108577ddde2e1f4d4e70580095d477b94427ab925f74` | English and German conflict journeys passed on the feature candidate. A Node check inspects catalog keys before JavaScript can discard duplicates. |

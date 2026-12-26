@@ -1,4 +1,5 @@
 <script setup>
+import { claimName, claimValue } from './claimDisplay.js';
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { canNavigate, useDraftGuard } from './draftGuard.js';
 import { api, userId, apiBase } from './api.js';
@@ -199,18 +200,6 @@ const datetime = (x) =>
   new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(x * 1000),
   );
-const claimName = (k) =>
-  t(
-    {
-      name: 'Name assertion',
-      birth_date: 'Birth date',
-      death_date: 'Death date',
-      birth_place: 'Birth place',
-      death_place: 'Death place',
-    }[k] || k,
-  );
-const claimValue = (c) =>
-  c.kind === 'name' ? name(c.value) : c.kind.endsWith('_date') ? dateText(c.value) : c.value;
 const orderedRelations = computed(() => {
   const rank = (r) => (r.kind === 'partner' ? 1 : r.sourceId === selected.value?.id ? 2 : 0);
   return [...relations.value].sort(

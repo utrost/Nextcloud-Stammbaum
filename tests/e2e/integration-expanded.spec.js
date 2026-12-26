@@ -268,7 +268,7 @@ test('shared-event calendar publication checks every participant and never chang
   }
   await card.getByRole('button', { name: 'Create calendar event' }).focus();
   await page.keyboard.press('Enter');
-  await expect(card).toContainText('Linked event');
+  await expect(card).toContainText('Linked calendar entry');
   const [link] = (await good(page, `/trees/${tr.id}/calendar?sourceType=event&sourceId=${record.id}`)).items;
   expect(link.status).toBe('linked');
   await card.getByRole('button', { name: 'Create research task' }).click();

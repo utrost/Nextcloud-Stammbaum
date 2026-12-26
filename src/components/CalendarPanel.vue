@@ -424,7 +424,7 @@ async function unlink(id) {
             {{
               t(
                 link.status === 'linked'
-                  ? 'Linked event'
+                  ? 'Linked calendar entry'
                   : link.status === 'source-changed'
                     ? 'Source changed; review before updating'
                     : link.status === 'destination-changed'
@@ -437,7 +437,7 @@ async function unlink(id) {
               )
             }}
             · {{ link.collection }}
-            <button :disabled="busy" @click="unlink(link.id)">{{ t('Unlink event') }}</button>
+            <button :disabled="busy" @click="unlink(link.id)">{{ t('Unlink calendar entry') }}</button>
           </li>
         </ul>
         <div class="button-row">

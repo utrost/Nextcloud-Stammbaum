@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import FieldComparison from './FieldComparison.vue';
 import { t } from '../i18n.js';
 import { dateText, personName } from '../domain.js';
 const props = defineProps({ draft: Object, current: Object });
@@ -45,29 +45,8 @@ function fields(value) {
       .join('\n'),
   };
 }
-const rows = computed(() => {
-  const mine = fields(props.draft),
-    saved = fields(props.current);
-  return Object.keys(mine).map((label) => ({
-    label,
-    mine: mine[label],
-    saved: saved[label],
-    changed: mine[label] !== saved[label],
-  }));
-});
 </script>
+
 <template>
-  <div class="media-conflict">
-    <section v-for="row in rows" :key="row.label" :class="{ 'conflict-changed': row.changed }">
-      <h4>
-        {{ t(row.label) }} <span v-if="row.changed" class="badge">{{ t('Different') }}</span>
-      </h4>
-      <dl>
-        <dt>{{ t('Your changes') }}</dt>
-        <dd class="preserve-text">{{ row.mine || t('Not recorded') }}</dd>
-        <dt>{{ t('Saved version') }}</dt>
-        <dd class="preserve-text">{{ row.saved || t('Not recorded') }}</dd>
-      </dl>
-    </section>
-  </div>
+  <FieldComparison :mine="fields(draft)" :saved="fields(current)" />
 </template>
