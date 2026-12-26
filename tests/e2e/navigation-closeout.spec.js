@@ -73,3 +73,40 @@ test('refocusing centers at the old zoom; branch return and relative creation pr
   await expect(page.locator('.person-node.focus')).toContainText('Alma Example');
   await expect.poll(camera).toBe(before);
 });
+
+test('a late missing graph from a previous tree cannot redirect the current branch', async ({ page }) => {
+  const first = await tree(page);
+  const oldFocus = await person(page, first.id, 'Previous tree focus');
+  const second = await tree(page);
+  const newFocus = await person(page, second.id, 'Current tree focus');
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const finished = Promise.withResolvers();
+  await page.route(`**/trees/${first.id}/graph?*`, async (route) => {
+    started.resolve();
+    await release.promise;
+    try {
+      await route.fulfill({ status: 404, json: { error: 'not_found', message: 'Previous graph missing' } });
+    } catch (error) {
+      // Aborting an old request is an alternative to ignoring its late reply.
+      if (!/abort|interception/i.test(error.message)) throw error;
+    } finally {
+      finished.resolve();
+    }
+  });
+  try {
+    await page.goto(`/index.php/apps/stammbaum/#tree=${first.id}&focus=${oldFocus.id}`);
+    await started.promise;
+    await page.evaluate((hash) => {
+      location.hash = hash;
+    }, `tree=${second.id}&focus=${newFocus.id}`);
+    await expect(page.locator('.person-node.focus')).toContainText('Current tree focus');
+  } finally {
+    release.resolve();
+  }
+  await finished.promise;
+  await expect(page.locator('.person-node.focus')).toContainText('Current tree focus');
+  await expect(page.locator('.graph-error')).toHaveCount(0);
+  expect(new URL(page.url()).hash).toContain(newFocus.id);
+  expect(new URL(page.url()).hash).not.toContain(oldFocus.id);
+});
