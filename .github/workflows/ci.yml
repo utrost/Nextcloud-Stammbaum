@@ -108,14 +108,25 @@ jobs:
         run: node scripts/check-calendar-optional.mjs
       - name: All optional groupware apps absent and core genealogy
         run: node scripts/check-integrations-optional.mjs
+      - name: Summarize browser test counts
+        if: always() && hashFiles('test-results/results.json') != ''
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const { stats } = JSON.parse(readFileSync('test-results/results.json', 'utf8'));
+          const { expected, skipped, unexpected, flaky } = stats;
+          writeFileSync('test-results/summary.json', JSON.stringify({ expected, skipped, unexpected, flaky }) + '\n');
+          JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: stammbaum-browser-results
           path: |
-            test-results/results.json
-            test-results/*.png
-            test-results/**/test-failed-*.png
-            test-results/**/*-actual.png
-            test-results/**/*-diff.png
+            test-results/summary.json
+            test-results/family-*.png
+            test-results/research-*.png
+            test-results/source-title-*.png
+            test-results/import-ready-*.png
+            test-results/import-en-*.png
+            test-results/import-de-*.png
           if-no-files-found: ignore
