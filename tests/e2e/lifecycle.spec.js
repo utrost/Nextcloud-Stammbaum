@@ -1,31 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
+import { fixtureAccountPassword, fixtureOcc as occ } from './fixture-runtime.js';
 import { fixtureDatabase } from './server-fixture.js';
-import { login, tree, grant, good, request, key, fixture, person } from './helpers.js';
-const occ = (...args) =>
-  execFileSync('docker', ['exec', '-u', 'www-data', 'stammbaum-iteration-nc', 'php', 'occ', ...args], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-function add(uid) {
-  execFileSync(
-    'docker',
-    [
-      'exec',
-      '-e',
-      'OC_PASS',
-      '-u',
-      'www-data',
-      'stammbaum-iteration-nc',
-      'php',
-      'occ',
-      'user:add',
-      '--password-from-env',
-      uid,
-    ],
-    { env: { ...process.env, OC_PASS: fixture.password }, stdio: ['ignore', 'pipe', 'pipe'] },
-  );
-}
+import { login, tree, grant, good, request, key, person } from './helpers.js';
+const add = (uid) => fixtureAccountPassword('user:add', uid);
 
 test('revoked invitation cannot be reviewed or accepted; leave removes access immediately', async ({
   page,
@@ -111,23 +88,7 @@ test('Nextcloud disable and password events revoke invitation authority; recreat
       ],
     );
     const second = await good(again, `/trees/${tr.id}/invitations`, 'POST', { role: 'viewer' }, 201);
-    execFileSync(
-      'docker',
-      [
-        'exec',
-        '-e',
-        'OC_PASS',
-        '-u',
-        'www-data',
-        'stammbaum-iteration-nc',
-        'php',
-        'occ',
-        'user:resetpassword',
-        '--password-from-env',
-        uid,
-      ],
-      { env: { ...process.env, OC_PASS: fixture.password }, stdio: ['ignore', 'pipe', 'pipe'] },
-    );
+    fixtureAccountPassword('user:resetpassword', uid);
     expect((await request(page, '/invitations/review', 'POST', { token: second.token })).status).toBe(404);
     occ('user:delete', uid);
     expect((await good(page, `/trees/${tr.id}/people/${authored.id}`)).id).toBe(authored.id);

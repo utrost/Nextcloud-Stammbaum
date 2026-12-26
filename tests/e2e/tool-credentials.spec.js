@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
+import { fixtureAccountPassword, fixtureOcc } from './fixture-runtime.js';
 import { createHash } from 'node:crypto';
 import { credentialAuthority } from './credential-fixture.js';
-import { endpoint, fixture, good, grant, key, login, request, tree } from './helpers.js';
-import { sourcePhp, sourcePhpWithInput } from './restore-fixture.js';
+import { endpoint, good, grant, key, login, request, tree } from './helpers.js';
+import { sourcePhpWithInput } from './restore-fixture.js';
 import { fixtureDatabase } from './server-fixture.js';
 
 const path = '/tool-credentials';
@@ -11,32 +11,19 @@ const resolve = (secret, treeId, scope) => credentialAuthority(sourcePhpWithInpu
 
 async function fictionalAccount(browser, use) {
   const uid = `stb_credential_${key().slice(0, 10)}`;
-  execFileSync(
-    'docker',
-    [
-      'exec',
-      '-e',
-      'OC_PASS',
-      '-u',
-      'www-data',
-      fixture.container,
-      'php',
-      'occ',
-      'user:add',
-      '--password-from-env',
-      uid,
-    ],
-    { env: { ...process.env, OC_PASS: fixture.password }, stdio: 'pipe' },
-  );
+  fixtureAccountPassword('user:add', uid);
   const context = await browser.newContext();
   try {
-    sourcePhp('occ', 'user:setting', uid, 'core', 'lang', 'en');
+    fixtureOcc('user:setting', uid, 'core', 'lang', 'en');
     const page = await context.newPage();
     await login(page, uid);
     return await use(page, uid);
   } finally {
-    await context.close();
-    sourcePhp('occ', 'user:delete', uid);
+    try {
+      await context.close();
+    } finally {
+      fixtureOcc('user:delete', uid);
+    }
   }
 }
 
@@ -151,9 +138,9 @@ test('expired, throttled and disabled account authority cannot be used as a tool
     expect(limit.status()).toBe(429);
     expect(Number(limit.headers()['retry-after'])).toBeGreaterThan(0);
     expect(Number(limit.headers()['retry-after'])).toBeLessThanOrEqual(900);
-    sourcePhp('occ', 'user:disable', uid);
+    fixtureOcc('user:disable', uid);
     expect(resolve(token.secret, family.id, 'tree.read').status).toBe(401);
-    sourcePhp('occ', 'user:enable', uid);
+    fixtureOcc('user:enable', uid);
     expect(resolve(token.secret, family.id, 'tree.read').status).toBe(401);
   });
 });
