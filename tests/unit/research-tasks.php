@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require __DIR__ . '/../../lib/Service/CalendarText.php';
 require __DIR__ . '/../../lib/Service/ResearchTasks.php';
 
 $method = new ReflectionMethod(\OCA\Stammbaum\Service\ResearchTasks::class, 'ics');

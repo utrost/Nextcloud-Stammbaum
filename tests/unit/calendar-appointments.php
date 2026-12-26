@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require __DIR__ . '/../../lib/Service/CalendarText.php';
 require __DIR__ . '/../../lib/Service/Problem.php';
 require __DIR__ . '/../../lib/Service/CalendarAppointments.php';
 
