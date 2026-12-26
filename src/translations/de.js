@@ -1,4 +1,5 @@
 export default {
+  Inactive: 'Inaktiv',
   'Choose a credential expiry from 1 to 365 days.':
     'Wähle für den Zugangsschlüssel eine Gültigkeit von 1 bis 365 Tagen.',
   'Revoke an existing credential before creating another.':
@@ -43,7 +44,6 @@ export default {
     'Dieser Dateireferenz ist bereits eine private Kopie zugeordnet.',
   'The export ZIP can exceed the 32 MiB or 100-entry media-import limits; transferring its media may require splitting it into smaller packages.':
     'Die Export-ZIP kann die Grenzen für den Medienimport von 32 MiB oder 100 Einträgen überschreiten. Für die Übertragung müssen die Medien gegebenenfalls auf kleinere Pakete aufgeteilt werden.',
-  Connections: 'Verknüpfungen',
   'My app connections': 'Meine App-Verknüpfungen',
   'Only you can see these links. Tasks, Calendar and Contacts keep their own copies and sharing permissions.':
     'Nur du siehst diese Verknüpfungen. Tasks, Calendar und Contacts verwalten eigene Kopien und Freigaben.',
@@ -115,8 +115,6 @@ export default {
   'One-time appointment': 'Einmaliger Termin',
   'Yearly anniversary': 'Jährlicher Gedenktag',
   'Anniversary of': 'Gedenktag für',
-  Birth: 'Geburt',
-  Death: 'Tod',
   'Appointment date': 'Termindatum',
   'Start time (optional; one hour)': 'Beginn (optional; eine Stunde)',
   Timezone: 'Zeitzone',
@@ -147,12 +145,12 @@ export default {
   'I understand who may see this event': 'Ich verstehe, wer diesen Eintrag sehen kann',
   'Create calendar event': 'Kalendereintrag erstellen',
   'My linked calendar events': 'Meine verknüpften Kalendereinträge',
-  'Linked event': 'Verknüpfter Kalendereintrag',
+  'Linked calendar entry': 'Verknüpfter Kalendereintrag',
   'Event result uncertain; check Calendar': 'Ergebnis ungewiss; bitte in Calendar prüfen',
   'Event creation pending': 'Kalendereintrag wird noch erstellt',
   'Calendar event is missing or moved': 'Kalendereintrag fehlt oder wurde verschoben',
   'Calendar access is unavailable': 'Kalenderzugriff nicht verfügbar',
-  'Unlink event': 'Eintragsverknüpfung lösen',
+  'Unlink calendar entry': 'Eintragsverknüpfung lösen',
   'Unlink this event? The Calendar entry remains.':
     'Diese Eintragsverknüpfung lösen? Der Kalendereintrag bleibt bestehen.',
   'Acknowledge the possible duplicate birthday before creating it.':
@@ -337,9 +335,7 @@ export default {
   Ready: 'Bereit',
   Processing: 'In Bearbeitung',
   Queued: 'Wartend',
-  Assertions: 'Aussagen',
   Relationships: 'Beziehungen',
-  Records: 'Datensätze',
   exports: 'Export',
   'This export is no longer available. Review and create a new export.':
     'Dieser Export ist nicht mehr verfügbar. Prüfe und erstelle einen neuen Export.',
@@ -356,7 +352,6 @@ export default {
   'Download fidelity report': 'Übertragungsbericht herunterladen',
   'Download GEDCOM': 'GEDCOM herunterladen',
   'No export jobs yet': 'Noch keine Exportaufträge',
-  Refresh: 'Aktualisieren',
   'Results expire after 24 hours. Tree edits or access changes invalidate older exports permanently.':
     'Ergebnisse verfallen nach 24 Stunden. Änderungen am Stammbaum oder an Zugriffsrechten machen ältere Exporte dauerhaft ungültig.',
   'Your export jobs': 'Deine Exportaufträge',
@@ -831,7 +826,6 @@ export default {
   Type: 'Art',
   'Note text': 'Notiztext',
   Date: 'Datum',
-  Place: 'Ort',
   'Current / ongoing': 'Aktuell / andauernd',
   'Structured fields': 'Strukturierte Felder',
   Label: 'Bezeichnung',
@@ -885,7 +879,6 @@ export default {
   'Release these current values to all tree members. Private history stays restricted.':
     'Diese aktuellen Angaben für alle Mitglieder freigeben. Private frühere Angaben bleiben geschützt.',
 
-  'Leave tree': 'Stammbaum verlassen',
   'Active invitations': 'Aktive Einladungen',
   'No active invitations': 'Keine aktiven Einladungen',
   Expires: 'Läuft ab',
@@ -919,9 +912,7 @@ export default {
   'Access date': 'Abrufdatum',
   Reliability: 'Zuverlässigkeit',
   Reasoning: 'Begründung',
-  Low: 'Niedrig',
   Medium: 'Mittel',
-  High: 'Hoch',
   'Evidence targets': 'Belegzuordnungen',
   Effect: 'Wirkung',
   Reference: 'Verweis',

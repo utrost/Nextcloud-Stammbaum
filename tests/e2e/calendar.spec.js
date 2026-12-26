@@ -27,7 +27,7 @@ test('reviewed family anniversary creates one VEVENT without changing genealogy'
   }
   await page.getByRole('button', { name: 'Create calendar event' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Linked event')).toBeVisible();
+  await expect(page.getByText('Linked calendar entry')).toBeVisible();
   const links = (await good(page, `/trees/${tr.id}/calendar?person=${p.id}`)).items;
   expect(links).toHaveLength(1);
   expect(links[0].status).toBe('linked');
@@ -49,8 +49,8 @@ test('reviewed family anniversary creates one VEVENT without changing genealogy'
   expect(ics).not.toContain('ATTENDEE:');
   expect((await good(page, `/trees/${tr.id}`)).revision).toBe(revision);
   page.once('dialog', (dialog) => dialog.accept());
-  await page.getByRole('button', { name: 'Unlink event' }).click();
-  await expect(page.getByRole('button', { name: 'Unlink event' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Unlink calendar entry' }).click();
+  await expect(page.getByRole('button', { name: 'Unlink calendar entry' })).toHaveCount(0);
   expect((await good(page, `/trees/${tr.id}/calendar?person=${p.id}`)).items).toEqual([]);
   expect((await good(page, `/trees/${tr.id}`)).revision).toBe(revision);
   const afterUnlink = await page.evaluate(

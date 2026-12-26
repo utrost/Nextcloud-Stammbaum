@@ -1,9 +1,11 @@
 <script setup>
+import { claimName, claimValue } from '../claimDisplay.js';
+import FieldComparison from './FieldComparison.vue';
 import { useDraftGuard } from '../draftGuard.js';
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import { api } from '../api.js';
 import { t, title } from '../i18n.js';
-import { requestId, personName } from '../domain.js';
+import { requestId, personName, dateText } from '../domain.js';
 import DateField from './DateField.vue';
 const props = defineProps({
   treeId: String,
@@ -135,13 +137,49 @@ function addTarget(kind, targetId, label) {
   if (!draft.targets.some((x) => x.kind === kind && x.targetId === targetId))
     draft.targets.push({ kind, targetId, label, effect: 'reference' });
 }
+const claimLabel = (claim) => [claimName(claim.kind), claimValue(claim)].filter(Boolean).join(' · ');
+function targetLabel(target) {
+  const claim = target.kind === 'claim' && props.claims?.find((item) => item.id === target.targetId);
+  return claim ? claimLabel(claim) : target.label || t(title(target.kind));
+}
+function comparisonFields(value) {
+  const fields = isSource.value
+    ? Object.fromEntries(sourceFields.map(([key, label]) => [label, value[key]]))
+    : {
+        Source:
+          value.source?.id === value.sourceId
+            ? value.source.title
+            : sources.value.find((source) => source.id === value.sourceId)?.title ||
+              props.initialSource?.title ||
+              '',
+        Locator: value.locator,
+        Quotation: value.quotation,
+        'Web address': value.url,
+        'Document date': dateText(value.documentDate),
+        'Access date': dateText(value.accessDate),
+        Reliability: t(title(value.reliability)),
+        Reasoning: value.reasoning,
+        'Evidence targets': value.targets
+          .map((target) => [targetLabel(target), t(title(target.effect))].join(' · '))
+          .join('\n'),
+      };
+  return {
+    ...fields,
+    Visibility: t(value.visibility === 'management' ? 'Management only' : 'All tree members'),
+  };
+}
 async function loadCurrent() {
+  if (busy.value) return;
+  current.value = null;
+  busy.value = true;
   try {
     current.value = await api(
       `/trees/${props.treeId}/${isSource.value ? 'sources' : 'citations'}/${props.record.id}`,
     );
   } catch (e) {
     error.value = t(e.message);
+  } finally {
+    busy.value = false;
   }
 }
 function reconcile() {
@@ -290,7 +328,7 @@ useDraftGuard(dirty, busy);
             :key="target.kind + target.targetId"
             class="evidence-target"
           >
-            <strong>{{ target.label || target.kind }}</strong
+            <strong>{{ targetLabel(target) }}</strong
             ><label v-if="target.kind !== 'person'"
               >{{ t('Effect')
               }}<select v-model="target.effect">
@@ -319,9 +357,9 @@ useDraftGuard(dirty, busy);
                 v-for="c in claims || []"
                 :key="c.id"
                 type="button"
-                @click="addTarget('claim', c.id, c.kind + ' · ' + JSON.stringify(c.value))"
+                @click="addTarget('claim', c.id, claimLabel(c))"
               >
-                {{ c.kind }} · {{ JSON.stringify(c.value) }}</button
+                {{ claimLabel(c) }}</button
               ><button
                 v-for="r in targetRecords"
                 :key="r.id"
@@ -372,10 +410,10 @@ useDraftGuard(dirty, busy);
         <p v-if="error" class="feedback error" role="alert">{{ error }}</p>
         <section v-if="conflict" class="comparison">
           <h3>{{ t('Your draft is still here') }}</h3>
-          <button type="button" @click="loadCurrent">{{ t('Load current version') }}</button
+          <button type="button" :disabled="busy" @click="loadCurrent">{{ t('Load current version') }}</button
           ><template v-if="current"
             ><p>{{ t('Compare the saved information with your draft before retrying.') }}</p>
-            <pre class="evidence-comparison">{{ JSON.stringify(current, null, 2) }}</pre>
+            <FieldComparison :mine="comparisonFields(draft)" :saved="comparisonFields(current)" />
             <button type="button" @click="reconcile">
               {{ t('I compared both versions; keep my draft') }}
             </button></template

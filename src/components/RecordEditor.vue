@@ -1,9 +1,10 @@
 <script setup>
+import FieldComparison from './FieldComparison.vue';
 import { useDraftGuard } from '../draftGuard.js';
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import { api } from '../api.js';
 import { t, title, locale } from '../i18n.js';
-import { requestId, personName } from '../domain.js';
+import { requestId, personName, dateText } from '../domain.js';
 import DateField from './DateField.vue';
 const props = defineProps({
   treeId: String,
@@ -114,11 +115,33 @@ function add(p) {
     confirmed.value = false;
   }
 }
+function comparisonFields(value) {
+  return {
+    Type: label(value.type),
+    Title: value.title,
+    Text: value.text,
+    Date: dateText(value.date),
+    Place: value.place,
+    'Current / ongoing': t(value.ongoing ? 'Yes' : 'No'),
+    'Structured fields': value.fields
+      .map((field) => [field.label, [field.value, field.unit].filter(Boolean).join(' ')].join(': '))
+      .join('\n'),
+    Participants: value.participants
+      .map((member) => [name(member.person), member.role].join(' · '))
+      .join('\n'),
+    Visibility: t(value.visibility === 'management' ? 'Management only' : 'All tree members'),
+  };
+}
 async function loadCurrent() {
+  if (busy.value) return;
+  current.value = null;
+  busy.value = true;
   try {
     current.value = await api(`/trees/${props.treeId}/records/${props.record.id}`);
   } catch (e) {
     error.value = t(e.message);
+  } finally {
+    busy.value = false;
   }
 }
 function reconcile() {
@@ -294,10 +317,10 @@ useDraftGuard(dirty, busy);
         <p v-if="error" role="alert" class="feedback error">{{ error }}</p>
         <section v-if="conflict" class="comparison">
           <h3>{{ t('Your draft is still here') }}</h3>
-          <button type="button" @click="loadCurrent">{{ t('Load current version') }}</button
+          <button type="button" :disabled="busy" @click="loadCurrent">{{ t('Load current version') }}</button
           ><template v-if="current"
             ><p>{{ t('Compare the saved information with your draft before retrying.') }}</p>
-            <pre class="evidence-comparison">{{ JSON.stringify(current, null, 2) }}</pre>
+            <FieldComparison :mine="comparisonFields(draft)" :saved="comparisonFields(current)" />
             <button type="button" @click="reconcile">
               {{ t('I compared both versions; keep my draft') }}
             </button></template
