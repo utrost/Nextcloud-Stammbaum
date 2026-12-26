@@ -1,54 +1,26 @@
 <?php
 declare(strict_types=1);
 namespace OCA\Stammbaum\Controller;
-use OCA\Stammbaum\Service\{Media, Problem};
-use OCP\AppFramework\Controller;
-use OCP\AppFramework\Http\{JSONResponse, DataDownloadResponse, Response};
+use OCA\Stammbaum\Service\Media;
+use OCP\AppFramework\Http\{DataDownloadResponse, Response};
 use OCP\AppFramework\Http\Attribute\{NoAdminRequired, NoCSRFRequired};
 use OCP\{IRequest, IUserSession};
 use Psr\Log\LoggerInterface;
-final class MediaController extends Controller
+final class MediaController extends SessionApiController
 {
+    protected const FAILURE = [
+        'error' => 'media_error',
+        'message' => 'Media could not be processed. Your original has not been published; retry the upload.',
+    ];
+
     public function __construct(
         string $appName,
         IRequest $request,
-        private IUserSession $session,
+        IUserSession $session,
         private Media $media,
-        private LoggerInterface $logger,
+        LoggerInterface $logger,
     ) {
-        parent::__construct($appName, $request);
-    }
-    private function respond(callable $fn, int $status = 200): Response
-    {
-        try {
-            $user = $this->session->getUser();
-            if (!$user || !$user->isEnabled()) {
-                throw new Problem('unauthenticated', 'Sign in to continue.', 401);
-            }
-            $value = $fn($user->getUID());
-            $r = $value instanceof Response ? $value : new JSONResponse($value, $status);
-        } catch (Problem $e) {
-            $r = new JSONResponse(
-                ['error' => $e->errorCode, 'message' => $e->getMessage(), 'details' => $e->details],
-                $e->status,
-            );
-        } catch (\Throwable $e) {
-            $this->logger->error('Stammbaum media operation failed', [
-                'app' => 'stammbaum',
-                'exception' => $e,
-            ]);
-            $r = new JSONResponse(
-                [
-                    'error' => 'media_error',
-                    'message' =>
-                        'Media could not be processed. Your original has not been published; retry the upload.',
-                ],
-                500,
-            );
-        }
-        $r->addHeader('Cache-Control', 'private, no-store');
-        $r->addHeader('X-Content-Type-Options', 'nosniff');
-        return $r;
+        parent::__construct($appName, $request, $session, $logger);
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]

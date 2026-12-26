@@ -1,53 +1,26 @@
 <?php
 declare(strict_types=1);
 namespace OCA\Stammbaum\Controller;
-use OCA\Stammbaum\Service\{Exports, Problem};
-use OCP\AppFramework\Controller;
-use OCP\AppFramework\Http\{JSONResponse, DataDownloadResponse, Response};
+use OCA\Stammbaum\Service\Exports;
+use OCP\AppFramework\Http\{DataDownloadResponse, Response};
 use OCP\AppFramework\Http\Attribute\{NoAdminRequired, NoCSRFRequired};
 use OCP\{IRequest, IUserSession};
 use Psr\Log\LoggerInterface;
-final class ExportController extends Controller
+final class ExportController extends SessionApiController
 {
+    protected const FAILURE = [
+        'error' => 'export_error',
+        'message' => 'Export could not be processed. Review and create a new export.',
+    ];
+
     public function __construct(
         string $appName,
         IRequest $request,
-        private IUserSession $session,
+        IUserSession $session,
         private Exports $exports,
-        private LoggerInterface $logger,
+        LoggerInterface $logger,
     ) {
-        parent::__construct($appName, $request);
-    }
-    private function respond(callable $fn, int $status = 200): Response
-    {
-        try {
-            $user = $this->session->getUser();
-            if (!$user || !$user->isEnabled()) {
-                throw new Problem('unauthenticated', 'Sign in to continue.', 401);
-            }
-            $value = $fn($user->getUID());
-            $r = $value instanceof Response ? $value : new JSONResponse($value, $status);
-        } catch (Problem $e) {
-            $r = new JSONResponse(
-                ['error' => $e->errorCode, 'message' => $e->getMessage(), 'details' => $e->details],
-                $e->status,
-            );
-        } catch (\Throwable $e) {
-            $this->logger->error('Stammbaum export operation failed', [
-                'app' => 'stammbaum',
-                'exception' => $e,
-            ]);
-            $r = new JSONResponse(
-                [
-                    'error' => 'export_error',
-                    'message' => 'Export could not be processed. Review and create a new export.',
-                ],
-                500,
-            );
-        }
-        $r->addHeader('Cache-Control', 'private, no-store');
-        $r->addHeader('X-Content-Type-Options', 'nosniff');
-        return $r;
+        parent::__construct($appName, $request, $session, $logger);
     }
     #[NoAdminRequired]
     public function preview(string $tree, array $options = []): Response

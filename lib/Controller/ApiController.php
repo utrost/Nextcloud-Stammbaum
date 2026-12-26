@@ -2,12 +2,11 @@
 declare(strict_types=1);
 namespace OCA\Stammbaum\Controller;
 use OCA\Stammbaum\Service\{Trees, People, Family, Evidence, Records, Contexts, Preferences, Problem};
-use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\{NoAdminRequired, NoCSRFRequired};
-use OCP\AppFramework\Http\JSONResponse;
+use OCP\AppFramework\Http\Response;
 use OCP\{IRequest, IUserSession};
 use Psr\Log\LoggerInterface;
-final class ApiController extends Controller
+final class ApiController extends SessionApiController
 {
     private const PERSON = [
         'givenName',
@@ -28,7 +27,7 @@ final class ApiController extends Controller
     public function __construct(
         string $appName,
         IRequest $request,
-        private IUserSession $session,
+        IUserSession $session,
         private Trees $treesService,
         private People $peopleService,
         private Family $family,
@@ -36,40 +35,9 @@ final class ApiController extends Controller
         private Records $recordsService,
         private Contexts $contextsService,
         private Preferences $preferences,
-        private LoggerInterface $logger,
+        LoggerInterface $logger,
     ) {
-        parent::__construct($appName, $request);
-    }
-    private function actor(): string
-    {
-        $user = $this->session->getUser();
-        if (!$user || !$user->isEnabled()) {
-            throw new Problem('unauthenticated', 'Sign in to continue.', 401);
-        }
-        return $user->getUID();
-    }
-    private function respond(callable $fn, int $status = 200): JSONResponse
-    {
-        try {
-            $r = new JSONResponse($fn($this->actor()), $status);
-        } catch (Problem $e) {
-            $r = new JSONResponse(
-                ['error' => $e->errorCode, 'message' => $e->getMessage(), 'details' => $e->details],
-                $e->status,
-            );
-        } catch (\Throwable $e) {
-            $this->logger->error('Stammbaum request failed', ['app' => 'stammbaum', 'exception' => $e]);
-            $r = new JSONResponse(
-                [
-                    'error' => 'server_error',
-                    'message' =>
-                        'The operation could not be completed. Retry after checking the current information.',
-                ],
-                500,
-            );
-        }
-        $r->addHeader('Cache-Control', 'private, no-store');
-        return $r;
+        parent::__construct($appName, $request, $session, $logger);
     }
     private function body(array $allowed): array
     {
@@ -95,12 +63,12 @@ final class ApiController extends Controller
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function trees(): JSONResponse
+    public function trees(): Response
     {
         return $this->respond(fn($a) => ['items' => $this->treesService->list($a)]);
     }
     #[NoAdminRequired]
-    public function createTree(): JSONResponse
+    public function createTree(): Response
     {
         return $this->respond(
             fn($a) => $this->treesService->create($a, $this->body(['name', 'description', 'requestId'])),
@@ -109,12 +77,12 @@ final class ApiController extends Controller
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function tree(string $tree): JSONResponse
+    public function tree(string $tree): Response
     {
         return $this->respond(fn($a) => $this->treesService->get($tree, $a));
     }
     #[NoAdminRequired]
-    public function updateTree(string $tree): JSONResponse
+    public function updateTree(string $tree): Response
     {
         return $this->respond(
             fn($a) => $this->treesService->update(
@@ -126,12 +94,12 @@ final class ApiController extends Controller
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function members(string $tree): JSONResponse
+    public function members(string $tree): Response
     {
         return $this->respond(fn($a) => ['items' => $this->treesService->members($tree, $a)]);
     }
     #[NoAdminRequired]
-    public function member(string $tree): JSONResponse
+    public function member(string $tree): Response
     {
         return $this->respond(
             fn($a) => $this->treesService->member(
@@ -142,7 +110,7 @@ final class ApiController extends Controller
         );
     }
     #[NoAdminRequired]
-    public function invite(string $tree): JSONResponse
+    public function invite(string $tree): Response
     {
         return $this->respond(
             fn($a) => $this->treesService->invite($tree, $a, $this->body(['role', 'exportAllowed'])),
@@ -150,27 +118,23 @@ final class ApiController extends Controller
         );
     }
     #[NoAdminRequired]
-    public function reviewInvite(): JSONResponse
+    public function reviewInvite(): Response
     {
         return $this->respond(fn($a) => $this->treesService->accept($a, $this->body(['token']), false));
     }
     #[NoAdminRequired]
-    public function acceptInvite(): JSONResponse
+    public function acceptInvite(): Response
     {
         return $this->respond(fn($a) => $this->treesService->accept($a, $this->body(['token']), true));
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function people(
-        string $tree,
-        string $query = '',
-        int $page = 0,
-        bool $deleted = false,
-    ): JSONResponse {
+    public function people(string $tree, string $query = '', int $page = 0, bool $deleted = false): Response
+    {
         return $this->respond(fn($a) => $this->peopleService->list($tree, $a, $query, $page, $deleted));
     }
     #[NoAdminRequired]
-    public function createPerson(string $tree): JSONResponse
+    public function createPerson(string $tree): Response
     {
         return $this->respond(
             fn($a) => $this->peopleService->create($tree, $a, $this->body(self::PERSON)),
@@ -179,19 +143,19 @@ final class ApiController extends Controller
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function person(string $tree, string $id): JSONResponse
+    public function person(string $tree, string $id): Response
     {
         return $this->respond(fn($a) => $this->peopleService->get($tree, $id, $a));
     }
     #[NoAdminRequired]
-    public function updatePerson(string $tree, string $id): JSONResponse
+    public function updatePerson(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->peopleService->update($tree, $id, $a, $this->body(self::PERSON)),
         );
     }
     #[NoAdminRequired]
-    public function deletePerson(string $tree, string $id): JSONResponse
+    public function deletePerson(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->peopleService->remove(
@@ -204,12 +168,12 @@ final class ApiController extends Controller
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function deletionImpact(string $tree, string $id): JSONResponse
+    public function deletionImpact(string $tree, string $id): Response
     {
         return $this->respond(fn($a) => $this->peopleService->impact($tree, $id, $a));
     }
     #[NoAdminRequired]
-    public function restorePerson(string $tree, string $id): JSONResponse
+    public function restorePerson(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->peopleService->remove(
@@ -223,19 +187,19 @@ final class ApiController extends Controller
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function claims(string $tree, string $id): JSONResponse
+    public function claims(string $tree, string $id): Response
     {
         return $this->respond(fn($a) => ['items' => $this->peopleService->claims($tree, $id, $a)]);
     }
     #[NoAdminRequired]
-    public function prefer(string $tree, string $id): JSONResponse
+    public function prefer(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->peopleService->prefer($tree, $id, $a, $this->body(['claimId', 'revision'])),
         );
     }
     #[NoAdminRequired]
-    public function assess(string $tree, string $id): JSONResponse
+    public function assess(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->peopleService->assess(
@@ -248,18 +212,18 @@ final class ApiController extends Controller
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function history(string $tree, string $id, int $page = 0): JSONResponse
+    public function history(string $tree, string $id, int $page = 0): Response
     {
         return $this->respond(fn($a) => $this->peopleService->history($tree, $id, $a, $page));
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function relations(string $tree, string $id): JSONResponse
+    public function relations(string $tree, string $id): Response
     {
         return $this->respond(fn($a) => $this->family->list($tree, $id, $a));
     }
     #[NoAdminRequired]
-    public function connect(string $tree, string $id): JSONResponse
+    public function connect(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->family->connect(
@@ -281,7 +245,7 @@ final class ApiController extends Controller
         );
     }
     #[NoAdminRequired]
-    public function removeRelation(string $tree, string $id): JSONResponse
+    public function removeRelation(string $tree, string $id): Response
     {
         return $this->respond(fn($a) => $this->family->remove($tree, $id, $a, $this->body(['revision'])));
     }
@@ -294,23 +258,23 @@ final class ApiController extends Controller
         int $up = 3,
         int $down = 2,
         mixed $expand = [],
-    ): JSONResponse {
+    ): Response {
         return $this->respond(fn($a) => $this->family->graph($tree, $a, $focus, $mode, $up, $down, $expand));
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function sources(string $tree, string $query = '', int $page = 0): JSONResponse
+    public function sources(string $tree, string $query = '', int $page = 0): Response
     {
         return $this->respond(fn($a) => $this->evidence->sources($tree, $a, $query, $page));
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function invitations(string $tree): JSONResponse
+    public function invitations(string $tree): Response
     {
         return $this->respond(fn($a) => ['items' => $this->treesService->invitations($tree, $a)]);
     }
     #[NoAdminRequired]
-    public function revokeInvitation(string $tree, string $id): JSONResponse
+    public function revokeInvitation(string $tree, string $id): Response
     {
         return $this->respond(fn($a) => $this->treesService->revokeInvitation($tree, $id, $a));
     }
@@ -333,18 +297,18 @@ final class ApiController extends Controller
     ];
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function records(string $tree, string $person, string $category = '', int $page = 0): JSONResponse
+    public function records(string $tree, string $person, string $category = '', int $page = 0): Response
     {
         return $this->respond(fn($a) => $this->recordsService->list($tree, $a, $person, $category, $page));
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function record(string $tree, string $id): JSONResponse
+    public function record(string $tree, string $id): Response
     {
         return $this->respond(fn($a) => $this->recordsService->get($tree, $id, $a));
     }
     #[NoAdminRequired]
-    public function createRecord(string $tree): JSONResponse
+    public function createRecord(string $tree): Response
     {
         return $this->respond(
             fn($a) => $this->recordsService->save($tree, null, $a, $this->body(self::RECORD)),
@@ -352,14 +316,14 @@ final class ApiController extends Controller
         );
     }
     #[NoAdminRequired]
-    public function updateRecord(string $tree, string $id): JSONResponse
+    public function updateRecord(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->recordsService->save($tree, $id, $a, $this->body(self::RECORD)),
         );
     }
     #[NoAdminRequired]
-    public function preferRecord(string $tree, string $id): JSONResponse
+    public function preferRecord(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->recordsService->prefer($tree, $id, $a, $this->body(['revision'])),
@@ -376,18 +340,18 @@ final class ApiController extends Controller
     ];
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function contexts(string $tree, string $person = '', int $page = 0): JSONResponse
+    public function contexts(string $tree, string $person = '', int $page = 0): Response
     {
         return $this->respond(fn($a) => $this->contextsService->list($tree, $a, $person, $page));
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function context(string $tree, string $id): JSONResponse
+    public function context(string $tree, string $id): Response
     {
         return $this->respond(fn($a) => $this->contextsService->get($tree, $id, $a));
     }
     #[NoAdminRequired]
-    public function createContext(string $tree): JSONResponse
+    public function createContext(string $tree): Response
     {
         return $this->respond(
             fn($a) => $this->contextsService->save($tree, null, $a, $this->body(self::CONTEXT)),
@@ -395,7 +359,7 @@ final class ApiController extends Controller
         );
     }
     #[NoAdminRequired]
-    public function updateContext(string $tree, string $id): JSONResponse
+    public function updateContext(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->contextsService->save($tree, $id, $a, $this->body(self::CONTEXT)),
@@ -403,12 +367,12 @@ final class ApiController extends Controller
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function preferences(): JSONResponse
+    public function preferences(): Response
     {
         return $this->respond(fn($a) => $this->preferences->locale($a));
     }
     #[NoAdminRequired]
-    public function savePreferences(): JSONResponse
+    public function savePreferences(): Response
     {
         return $this->respond(
             fn($a) => $this->preferences->saveLocale($a, $this->body(['locale', 'revision'])),
@@ -416,19 +380,19 @@ final class ApiController extends Controller
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function views(string $tree): JSONResponse
+    public function views(string $tree): Response
     {
         return $this->respond(fn($a) => $this->preferences->views($tree, $a));
     }
     #[NoAdminRequired]
-    public function saveHome(string $tree): JSONResponse
+    public function saveHome(string $tree): Response
     {
         return $this->respond(
             fn($a) => $this->preferences->saveHome($tree, $a, $this->body(['homeId', 'revision'])),
         );
     }
     #[NoAdminRequired]
-    public function saveView(string $tree): JSONResponse
+    public function saveView(string $tree): Response
     {
         return $this->respond(
             fn($a) => $this->preferences->saveView(
@@ -450,7 +414,7 @@ final class ApiController extends Controller
         );
     }
     #[NoAdminRequired]
-    public function deleteView(string $tree, string $id): JSONResponse
+    public function deleteView(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->preferences->deleteView($tree, $id, $a, $this->body(['revision'])),
@@ -471,18 +435,18 @@ final class ApiController extends Controller
     ];
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function source(string $tree, string $id): JSONResponse
+    public function source(string $tree, string $id): Response
     {
         return $this->respond(fn($a) => $this->evidence->source($tree, $id, $a));
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function citation(string $tree, string $id): JSONResponse
+    public function citation(string $tree, string $id): Response
     {
         return $this->respond(fn($a) => $this->evidence->citation($tree, $id, $a));
     }
     #[NoAdminRequired]
-    public function createSource(string $tree): JSONResponse
+    public function createSource(string $tree): Response
     {
         return $this->respond(
             fn($a) => $this->evidence->saveSource($tree, null, $a, $this->body(self::SOURCE)),
@@ -490,7 +454,7 @@ final class ApiController extends Controller
         );
     }
     #[NoAdminRequired]
-    public function updateSource(string $tree, string $id): JSONResponse
+    public function updateSource(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->evidence->saveSource($tree, $id, $a, $this->body(self::SOURCE)),
@@ -498,12 +462,8 @@ final class ApiController extends Controller
     }
     #[NoAdminRequired]
     #[NoCSRFRequired]
-    public function citations(
-        string $tree,
-        string $person = '',
-        string $source = '',
-        int $page = 0,
-    ): JSONResponse {
+    public function citations(string $tree, string $person = '', string $source = '', int $page = 0): Response
+    {
         return $this->respond(fn($a) => $this->evidence->citations($tree, $a, $person, $source, $page));
     }
     private const CITATION = [
@@ -521,7 +481,7 @@ final class ApiController extends Controller
         'targets',
     ];
     #[NoAdminRequired]
-    public function createCitation(string $tree): JSONResponse
+    public function createCitation(string $tree): Response
     {
         return $this->respond(
             fn($a) => $this->evidence->saveCitation($tree, null, $a, $this->body(self::CITATION)),
@@ -529,7 +489,7 @@ final class ApiController extends Controller
         );
     }
     #[NoAdminRequired]
-    public function updateCitation(string $tree, string $id): JSONResponse
+    public function updateCitation(string $tree, string $id): Response
     {
         return $this->respond(
             fn($a) => $this->evidence->saveCitation($tree, $id, $a, $this->body(self::CITATION)),

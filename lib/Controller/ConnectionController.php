@@ -2,51 +2,28 @@
 declare(strict_types=1);
 namespace OCA\Stammbaum\Controller;
 
-use OCA\Stammbaum\Service\{IntegrationConnections, Problem};
-use OCP\AppFramework\Controller;
-use OCP\AppFramework\Http\{JSONResponse, Response};
+use OCA\Stammbaum\Service\IntegrationConnections;
+use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Http\Attribute\{NoAdminRequired, NoCSRFRequired};
 use OCP\{IRequest, IUserSession};
 use Psr\Log\LoggerInterface;
 
-final class ConnectionController extends Controller
+final class ConnectionController extends SessionApiController
 {
+    protected const FAILURE = [
+        'error' => 'connection_error',
+        'message' => 'Connections could not be loaded. Try again.',
+    ];
+    protected const INCLUDE_DETAILS = false;
+
     public function __construct(
         string $appName,
         IRequest $request,
-        private IUserSession $session,
+        IUserSession $session,
         private IntegrationConnections $connections,
-        private LoggerInterface $logger,
+        LoggerInterface $logger,
     ) {
-        parent::__construct($appName, $request);
-    }
-
-    private function respond(callable $fn): Response
-    {
-        try {
-            $user = $this->session->getUser();
-            if (!$user || !$user->isEnabled()) {
-                throw new Problem('unauthenticated', 'Sign in to continue.', 401);
-            }
-            $response = new JSONResponse($fn($user->getUID()));
-        } catch (Problem $e) {
-            $response = new JSONResponse(
-                ['error' => $e->errorCode, 'message' => $e->getMessage()],
-                $e->status,
-            );
-        } catch (\Throwable $e) {
-            $this->logger->error('Stammbaum connection reconciliation failed', [
-                'app' => 'stammbaum',
-                'exception' => $e,
-            ]);
-            $response = new JSONResponse(
-                ['error' => 'connection_error', 'message' => 'Connections could not be loaded. Try again.'],
-                500,
-            );
-        }
-        $response->addHeader('Cache-Control', 'private, no-store');
-        $response->addHeader('X-Content-Type-Options', 'nosniff');
-        return $response;
+        parent::__construct($appName, $request, $session, $logger);
     }
 
     #[NoAdminRequired]
