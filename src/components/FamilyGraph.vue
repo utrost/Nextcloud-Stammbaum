@@ -311,3 +311,34 @@ function path(edge) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.graph-world svg {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+.edge {
+  fill: none;
+  stroke: var(--color-text-maxcontrast, #667);
+  stroke-width: 2;
+}
+.edge.parent.adoptive,
+.edge.parent.foster {
+  stroke-dasharray: 8 5;
+}
+.edge.parent.step,
+.edge.parent.other,
+.edge.parent.unknown {
+  stroke-dasharray: 2 5;
+}
+.edge.partner {
+  stroke: var(--stb-accent);
+  stroke-width: 3;
+}
+.edge.reference {
+  stroke: var(--color-warning, #a35b32);
+  stroke-width: 2.5;
+  stroke-dasharray: 11 4 2 4;
+}
+</style>
