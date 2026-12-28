@@ -18,7 +18,10 @@ if state.exists():
     print('Fixture record already exists; reuse it, do not reset shared or existing data.');sys.exit(0)
 for name in [container,db]:
     if run(['docker','inspect',name],check=False).returncode==0: raise SystemExit(f'{name} already exists without fixture record; inspect before continuing')
-secret=secrets.token_urlsafe(30); password=secrets.token_urlsafe(30)
+# The Docker entrypoint passes these as separate Symfony option values.
+# A generated leading hyphen would be parsed as another option.
+secret = 'stb-' + secrets.token_urlsafe(30)
+password = 'stb-' + secrets.token_urlsafe(30)
 run(['docker','network','create',network])
 run(['docker','run','-d','--name',db,'--network',network,'-e','MARIADB_ROOT_PASSWORD','-e','MARIADB_DATABASE=nextcloud','-e','MARIADB_USER=nextcloud','-e','MARIADB_PASSWORD','mariadb:11'],{'MARIADB_ROOT_PASSWORD':secret,'MARIADB_PASSWORD':secret})
 for _ in range(60):
@@ -35,6 +38,9 @@ for _ in range(100):
     try:
         if json.loads(r.stdout).get('installed'):break
     except ValueError:pass
+    status = run(['docker', 'inspect', '--format', '{{.State.Status}}', container], check=False)
+    if status.stdout.strip() == 'exited':
+        raise SystemExit('The dedicated Nextcloud container exited before installation completed.')
     time.sleep(3)
 else:raise SystemExit('Nextcloud did not become ready')
 run(['docker','exec','-u','www-data',container,'php','occ','config:system:set','trusted_domains','2','--value=' + address])
