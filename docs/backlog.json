@@ -2186,6 +2186,21 @@
       ],
       "number": 111,
       "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/111"
+    },
+    {
+      "key": "NC35",
+      "title": "Support Nextcloud 35 and retain Nextcloud 34 compatibility",
+      "dependencies": [],
+      "body": "<!-- stammbaum-followup:NC35 -->\n\n## Outcome\n\nAllow Stammbaum to install and run on Nextcloud 35 while retaining Nextcloud 34 compatibility. Keep PHP 8.3 and MariaDB in the supported matrix. Use the same app archive for both Nextcloud versions.\n\n## Acceptance\n\n- Declare Nextcloud 34–35 in app metadata. Resolve any Nextcloud 35 runtime or app-specific upgrade incompatibilities.\n- Build the package reproducibly. Verify installation, CLI registration, schema upgrades and background jobs on a disposable Nextcloud 35 fixture. Exercise genealogy and access controls, media and exchange, browser workflows, optional integrations and isolated recovery. Keep a Nextcloud 34 regression run.\n- Document the supported and executed version matrix. Deploy the verified archive to an existing local Nextcloud 35 installation and smoke-test the app while preserving sibling apps and host state.\n\n## Scope\n\nUse fictional data for tests and keep private infrastructure details out of the repository. This extends platform compatibility. Release parity remains tracked under #48, app packaging under #47 and cross-app acceptance under #86. See #2 for the original platform decision.\n",
+      "deferred": false,
+      "milestone": null,
+      "labels": [
+        "enhancement",
+        "area:platform",
+        "area:integrations-delivery"
+      ],
+      "number": 121,
+      "url": "https://github.com/utrost/Nextcloud-Stammbaum/issues/121"
     }
   ]
 }

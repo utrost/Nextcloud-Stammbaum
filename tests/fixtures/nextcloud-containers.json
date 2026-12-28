@@ -1,0 +1,16 @@
+{
+  "34": {
+    "image": "nextcloud:34.0.4-apache",
+    "container": "stammbaum-iteration-nc",
+    "database": "stammbaum-iteration-db",
+    "network": "stammbaum-iteration",
+    "baseURL": "http://127.0.0.1:9096"
+  },
+  "35": {
+    "image": "nextcloud:35.0.4-apache",
+    "container": "stammbaum-iteration-35-nc",
+    "database": "stammbaum-iteration-35-db",
+    "network": "stammbaum-iteration-35",
+    "baseURL": "http://127.0.0.1:9097"
+  }
+}

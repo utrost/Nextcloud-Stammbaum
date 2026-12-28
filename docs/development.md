@@ -4,7 +4,7 @@ Stammbaum is a native Nextcloud app. [Library](https://github.com/utrost/Library
 
 ## Supported development target
 
-The current target is Nextcloud 34, PHP 8.3+ and MariaDB. CI builds and installs the runtime package on a disposable Nextcloud 34 fixture, then runs protocol and browser tests with fictional accounts and records. Other Nextcloud majors and database engines need their own compatibility evidence; see [platform adaptation](platform-adaptation.md).
+The current target is Nextcloud 34 and 35 with PHP 8.3+ and MariaDB. CI builds one runtime archive and installs it on separate Nextcloud 34 and 35 fixtures for recovery and browser tests using fictional accounts and records. Other Nextcloud majors and database engines need their own compatibility evidence; see [platform adaptation](platform-adaptation.md).
 
 Use [operations](operations.md) for the exact build, disposable fixture, migration and packaging commands. The fixture uses a dedicated Docker network and containers, generated credentials in ignored `build/`, and no production genealogy data. Browser screenshots are made from fictional fixtures.
 
@@ -24,4 +24,4 @@ Use [operations](operations.md) for the exact build, disposable fixture, migrati
 
 Do not copy another app's ownership gate, file-deletion behavior or browser fixtures wholesale. Test the privacy and lifecycle rules that are specific to genealogy. Run the [backup and restore exercise](operations.md#consistent-recovery-boundary) separately from the main browser suite. It verifies the current recovery behavior on fictional data. Webhook signing-key recovery and full recovery acceptance remain [open](https://github.com/utrost/Nextcloud-Stammbaum/issues/45).
 
-CI reports package and contract checks, isolated recovery, and browser/integration validation separately. The recovery and browser jobs install the same archive with its checksum on independent disposable fixtures. Uploaded browser results contain the report and selected screenshots. Database snapshots, credentials and traces stay in the fixture job.
+CI reports package and contract checks, isolated recovery, and browser/integration validation separately. The recovery and browser jobs install the same archive with its checksum on independent disposable fixtures. Each Nextcloud version has its own browser artifact with test counts and selected fictional screenshots. Database snapshots, credentials and traces stay in the fixture job.

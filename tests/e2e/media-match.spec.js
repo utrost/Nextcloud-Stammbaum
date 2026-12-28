@@ -11,7 +11,7 @@ const processImports = () =>
     'exec',
     '-u',
     'www-data',
-    'stammbaum-iteration-nc',
+    fixture.container,
     'php',
     'occ',
     'stammbaum:process-imports',

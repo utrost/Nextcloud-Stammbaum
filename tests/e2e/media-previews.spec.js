@@ -1,3 +1,4 @@
+import { fixture } from './fixture-config.js';
 import { test, expect } from '@playwright/test';
 import { editable } from '../../src/domain.js';
 import { createHash } from 'node:crypto';
@@ -37,7 +38,7 @@ function cache(action, id) {
   if (!/^[a-f0-9]{64}$/.test(id)) throw new Error('invalid cache identity');
   const code = `define('OC_CONSOLE',true);require '/var/www/html/lib/base.php';$f=\\OCP\\Server::get(\\OCP\\Files\\AppData\\IAppDataFactory::class)->get('stammbaum')->getFolder('media-previews-v1');try{$v=$f->getFile('${id}');${action === 'delete' ? "$v->delete();echo 'null';" : action === 'corrupt' ? "$v->putContent('corrupt');echo 'null';" : "echo json_encode(['mtime'=>$v->getMTime(),'etag'=>$v->getETag(),'size'=>$v->getSize()]);"}}catch(\\OCP\\Files\\NotFoundException $e){echo 'null';}`;
   return JSON.parse(
-    execFileSync('docker', ['exec', '-u', 'www-data', 'stammbaum-iteration-nc', 'php', '-r', code], {
+    execFileSync('docker', ['exec', '-u', 'www-data', fixture.container, 'php', '-r', code], {
       encoding: 'utf8',
     }),
   );

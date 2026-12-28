@@ -1,14 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { fixture } from './helpers.js';
+import { fixture } from './fixture-config.js';
 
 export function fixtureExec(args, { user = 'www-data', env = {}, input } = {}) {
-  if (
-    fixture.container !== 'stammbaum-iteration-nc' ||
-    fixture.network !== 'stammbaum-iteration' ||
-    fixture.baseURL !== 'http://127.0.0.1:9096'
-  ) {
-    throw new Error('Expected the dedicated fictional Nextcloud fixture.');
-  }
   try {
     return execFileSync(
       'docker',

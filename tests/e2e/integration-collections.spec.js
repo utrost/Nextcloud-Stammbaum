@@ -7,7 +7,6 @@ test('collection discovery pages only the current account and offers later compa
   browser,
 }) => {
   test.setTimeout(240000);
-  expect(fixture.container).toBe('stammbaum-iteration-nc');
   await login(page);
   const prefix = `zz-stb-page-${key().slice(0, 8)}`;
   const names = Array.from({ length: 52 }, (_, i) => `${prefix}-${String(i).padStart(2, '0')}`);

@@ -8,7 +8,7 @@ The [architecture](architecture.md) defines cache limits, authorization rechecks
 
 On Linux, provide the distribution-maintained `poppler-utils` package (`pdfinfo` and `pdftoppm`) and `prlimit` from `util-linux`. The test fixture and CI install these tools explicitly. The disposable Nextcloud test container and CI install `poppler-utils` explicitly. An installation without these executables retains image previews and PDF original downloads, with an honest preview-unavailable message.
 
-For persistent Docker deployments, install the optional packages in the operator's own Nextcloud image, rather than relying on modifications to a running container. Keep Poppler security updates current. The app package does not bundle Poppler or an Office converter. This renderer adapter is Linux-specific; no other OS support is claimed. Deployment still targets Nextcloud 34 and PHP 8.3+.
+For persistent Docker deployments, install the optional packages in the operator's own Nextcloud image, rather than relying on modifications to a running container. Keep Poppler security updates current. The app package does not bundle Poppler or an Office converter. This renderer adapter is Linux-specific; no other OS support is claimed. See [operations](operations.md) for the current supported deployment matrix.
 
 Commands are passed as argument arrays to Nextcloud's available [Symfony Process component](https://symfony.com/doc/current/components/process.html), with explicit timeout and `prlimit` bounds. Poppler's page-to-image conversion never provides interactive PDF scripting or external document services. Preview content stays behind Stammbaum authorization instead of Nextcloud public shares or canonical user Files permissions.
 

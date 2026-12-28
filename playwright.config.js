@@ -1,6 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { readFileSync } from 'node:fs';
-const fixture = JSON.parse(readFileSync('build/test-instance.json', 'utf8'));
+import { fixture } from './tests/e2e/fixture-config.js';
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60000,

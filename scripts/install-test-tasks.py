@@ -1,14 +1,14 @@
 """Install the pinned optional Tasks app only into the disposable browser fixture."""
 import hashlib
-import json
 import subprocess
 import tarfile
 import urllib.request
 from pathlib import Path
 
-root = Path(__file__).resolve().parents[1]
-fixture = json.loads((root / 'build/test-instance.json').read_text())
-assert fixture['container'] == 'stammbaum-iteration-nc', 'Install fixture Tasks only in the disposable container.'
+from fixture import read_fixture, root
+
+fixture = read_fixture()
+container = fixture['container']
 version = '0.18.1'
 expected = '0c988d50531c9bfa246e6c31f3f95369adde1629ba70d15194915ab56e24687b'
 url = f'https://github.com/nextcloud/tasks/releases/download/v{version}/tasks.tar.gz'
@@ -24,12 +24,12 @@ with tarfile.open(archive) as package:
 def run(*args):
     subprocess.run(args, check=True)
 
-run('docker', 'cp', str(archive), 'stammbaum-iteration-nc:/tmp/tasks-test.tar.gz')
-run('docker', 'exec', '-u', 'root', 'stammbaum-iteration-nc', 'sh', '-c',
+run('docker', 'cp', str(archive), container + ':/tmp/tasks-test.tar.gz')
+run('docker', 'exec', '-u', 'root', container, 'sh', '-c',
     'tar -xzf /tmp/tasks-test.tar.gz -C /var/www/html/custom_apps && chown -R www-data:www-data /var/www/html/custom_apps/tasks')
-run('docker', 'exec', '-u', 'www-data', 'stammbaum-iteration-nc', 'php', 'occ', 'app:enable', 'tasks')
+run('docker', 'exec', '-u', 'www-data', container, 'php', 'occ', 'app:enable', 'tasks')
 calendar = subprocess.run(
-    ['docker', 'exec', '-u', 'www-data', 'stammbaum-iteration-nc', 'php', 'occ',
+    ['docker', 'exec', '-u', 'www-data', container, 'php', 'occ',
      'dav:create-calendar', fixture['user'], 'stammbaum-research'],
     capture_output=True, text=True,
 )

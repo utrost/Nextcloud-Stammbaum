@@ -180,7 +180,6 @@ test('denied integration source requests keep private labels out of responses an
   page,
   browser,
 }) => {
-  expect(fixture.container).toBe('stammbaum-iteration-nc');
   await login(page);
   const tr = await tree(page);
   const secret = `Fictional private source ${key()}`;

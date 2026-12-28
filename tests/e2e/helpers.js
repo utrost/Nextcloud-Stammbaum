@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
-export const fixture = JSON.parse(readFileSync('build/test-instance.json', 'utf8'));
+import { fixture } from './fixture-config.js';
+export { fixture };
 export const endpoint = '/index.php/apps/stammbaum/api/v1';
 export const key = () => crypto.randomUUID().replaceAll('-', '');
 export async function login(page, user = fixture.user) {
