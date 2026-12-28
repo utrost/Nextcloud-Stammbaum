@@ -497,7 +497,6 @@ test('a shared read-only address book can be searched and linked without obtaini
     execFileSync('docker', ['exec', '-u', 'www-data', fixture.container, 'php', 'occ', ...args], {
       stdio: 'pipe',
     });
-  expect(fixture.container).toBe('stammbaum-iteration-nc');
   occ('dav:create-addressbook', fixture.user, sharedUri);
   const context = await browser.newContext();
   const viewer = await context.newPage();

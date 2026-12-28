@@ -86,7 +86,7 @@ test('post-recovery command revokes old invitation links while preserving curren
   );
   execFileSync(
     'docker',
-    ['exec', '-u', 'www-data', 'stammbaum-iteration-nc', 'php', 'occ', 'stammbaum:invalidate-authority'],
+    ['exec', '-u', 'www-data', fixture.container, 'php', 'occ', 'stammbaum:invalidate-authority'],
     { stdio: ['ignore', 'pipe', 'pipe'] },
   );
   expect((await request(page, '/invitations/review', 'POST', { token: invite.token })).status).toBe(404);

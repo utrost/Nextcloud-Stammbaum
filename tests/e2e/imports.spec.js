@@ -1,3 +1,4 @@
+import { fixture } from './fixture-config.js';
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { execFile, execFileSync } from 'node:child_process';
@@ -10,7 +11,7 @@ const path = (tr, run = null) => `/trees/${tr.id}/imports${run ? '/' + run.id : 
 function work() {
   return execFileSync(
     'docker',
-    ['exec', '-u', 'www-data', 'stammbaum-iteration-nc', 'php', 'occ', 'stammbaum:process-imports'],
+    ['exec', '-u', 'www-data', fixture.container, 'php', 'occ', 'stammbaum:process-imports'],
     { encoding: 'utf8' },
   );
 }
@@ -20,7 +21,7 @@ const workAsync = () =>
     'exec',
     '-u',
     'www-data',
-    'stammbaum-iteration-nc',
+    fixture.container,
     'php',
     'occ',
     'stammbaum:process-imports',
@@ -28,7 +29,7 @@ const workAsync = () =>
 function replaceOriginal(id, bytes) {
   const payload = Buffer.from(JSON.stringify({ id, bytes: bytes.toString('base64') })).toString('base64');
   const php = `define('OC_CONSOLE',true);require '/var/www/html/lib/base.php';$p=json_decode(base64_decode('${payload}'),true);$f=\\OCP\\Server::get(\\OCP\\Files\\AppData\\IAppDataFactory::class)->get('stammbaum')->getFolder('imports')->getFile($p['id']);$f->putContent(base64_decode($p['bytes']));`;
-  execFileSync('docker', ['exec', '-u', 'www-data', 'stammbaum-iteration-nc', 'php', '-r', php]);
+  execFileSync('docker', ['exec', '-u', 'www-data', fixture.container, 'php', '-r', php]);
 }
 async function upload(page, tr, bytes = sample) {
   const response = await page.request.post(endpoint + path(tr), {
@@ -475,7 +476,7 @@ test('browser upload and explicit review use the native background job; mobile l
     'exec',
     '-u',
     'www-data',
-    'stammbaum-iteration-nc',
+    fixture.container,
     'php',
     'occ',
     'background-job:execute',

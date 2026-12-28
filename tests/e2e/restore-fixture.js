@@ -4,12 +4,10 @@ import { createReadStream, closeSync, mkdtempSync, openSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fixture } from './helpers.js';
+import { fixture, nextcloudMajor } from './fixture-config.js';
 import { fixtureExec } from './fixture-runtime.js';
 
-const source = 'stammbaum-iteration-nc';
-const sourceDb = 'stammbaum-iteration-db';
-const sourceNetwork = 'stammbaum-iteration';
+const { container: source, database: sourceDb, network: sourceNetwork } = fixture;
 const webRoot = '/var/www/html';
 const dbClient = 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb';
 const timeout = 120_000;
@@ -67,15 +65,6 @@ function runPhp(container, args, input) {
 }
 
 export function verifyRecoverySource() {
-  if (
-    fixture.container !== source ||
-    fixture.database !== sourceDb ||
-    fixture.network !== sourceNetwork ||
-    fixture.baseURL !== 'http://127.0.0.1:9096' ||
-    fixture.user !== 'stb_owner'
-  ) {
-    throw new Error('Recovery requires the dedicated fictional Nextcloud fixture.');
-  }
   const app = inspectContainer(source);
   const database = inspectContainer(sourceDb);
   for (const [container, destination] of [
@@ -97,12 +86,12 @@ export function verifyRecoverySource() {
     !status.installed ||
     status.maintenance ||
     status.needsDbUpgrade ||
-    !status.version.startsWith('34.') ||
+    !status.version.startsWith(nextcloudMajor + '.') ||
     sourceOcc('config:system:get', 'datadirectory').trim() !== `${webRoot}/data` ||
     sourceOcc('config:system:get', 'dbhost').trim() !== sourceDb ||
     sourceOcc('config:system:get', 'dbname').trim() !== 'nextcloud'
   ) {
-    throw new Error('Expected a healthy Nextcloud 34 fixture with local data and its dedicated database.');
+    throw new Error('Expected a healthy Nextcloud fixture with local data and its dedicated database.');
   }
   return { app: app.image, database: database.image, version: status.version };
 }

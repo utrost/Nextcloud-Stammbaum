@@ -1,3 +1,4 @@
+import { fixture } from './fixture-config.js';
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { login, tree, good, endpoint } from './helpers.js';
@@ -6,7 +7,7 @@ const processImports = () =>
     'exec',
     '-u',
     'www-data',
-    'stammbaum-iteration-nc',
+    fixture.container,
     'php',
     'occ',
     'stammbaum:process-imports',

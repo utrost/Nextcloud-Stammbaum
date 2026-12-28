@@ -15,22 +15,26 @@ npm run package
 
 ## Supported scaffold and licenses
 
-The current supported development target is Nextcloud 34 with PHP 8.3+ and MariaDB. CI creates Nextcloud 34.0.4/MariaDB 11 from scratch, checks PHP 8.3 syntax, installs the exact package and executes the native browser suite. PostgreSQL, SQLite and other Nextcloud majors are not certified by this evidence; see the [platform adaptation decision](platform-adaptation.md) for the verified matrix and boundaries.
+The current development targets are Nextcloud 34 and 35 with PHP 8.3+ and MariaDB. CI checks PHP 8.3 syntax, then installs one verified package on separate Nextcloud 34.0.4 and 35.0.4 fixtures with MariaDB 11 for native browser and recovery tests. PostgreSQL, SQLite and other Nextcloud majors are not certified by this evidence; see the [platform adaptation decision](platform-adaptation.md) for the verified matrix and boundaries.
 
 Stammbaum is AGPL-3.0-or-later. The bundled Vue runtime is MIT licensed; [THIRD-PARTY-NOTICES](../THIRD-PARTY-NOTICES) contains its notice and license text, and both that file and [LICENSE](../LICENSE) ship in every runtime archive. Exact build-tool dependencies and their declared licenses are recorded in `package-lock.json`; build tools are not distributed as app runtime dependencies. Runtime scripts, styles and icons are packaged locally; the UI inherits the host Nextcloud theme/fonts without loading an app-owned external font service.
 
 There are no app-specific database credentials, standalone login service or initial administrator settings to enter. Nextcloud owns authentication and host configuration; unauthenticated app entry redirects to its login. An unavailable startup API displays an error and explicit Retry. Missing host/database installation prerequisites are operator setup failures, not an empty genealogy dataset. The app-specific installer refuses an unhealthy or unsupported host before deployment. The upgrade and recovery boundaries below remain applicable.
 
+The alpha.35 package passed 30 focused Playwright tests and the isolated recovery exercise on Nextcloud 35.0.4 with MariaDB 11.8.9, Calendar 6.6.5, Tasks 0.18.1, Contacts 8.9.3 and DAV 2.0.1. The Nextcloud 34.0.4 upgrade rehearsal verified the same fictional person before and after the app upgrade. A separate Nextcloud 35.0.4 installation upgraded from alpha.33, served the bundled assets, required sign-in and registered the app's CLI commands and jobs. Sibling app enablement and versions stayed unchanged.
+
+The deployed runtime had SHA-256 `0e44c075b6c4f4c7a1d5e504fa161e9d44a0fca871685eb8ad7e0f29c5afb62a`. [Compatibility and deployment record](https://github.com/utrost/Nextcloud-Stammbaum/pull/122)
+
 ## Deploy to a development container
 
-Use the local Docker context and set `--container` to a Nextcloud 34 container you control. The installer changes only the Stammbaum app; check the host's normal backup and change procedures before using it with real data. Use the disposable fixture below for destructive tests.
+Use the local Docker context and use `--container nextcloud` for the supported development container you control. The installer changes only the Stammbaum app; check the host's normal backup and change procedures before using it with real data. Use the disposable fixture below for destructive tests.
 
 ```sh
 npm run package
 python3 scripts/deploy-test.py --container nextcloud
 ```
 
-The installer verifies the archive checksum and layout, requires a healthy Nextcloud 34, installs only `custom_apps/stammbaum`, and enables the app. It invokes Nextcloud's public app-specific upgrade API, not a global upgrade command. Apache reloads gracefully so PHP picks up the new code. A fresh process resolves and idempotently registers Stammbaum’s declared background jobs, and deployment records that check. Before/after checks require unchanged host version, maintenance state, and sibling app enablement/versions. A local verification record is written to ignored `build/`.
+The installer verifies the archive checksum and layout, checks that the healthy host is within the archive’s declared Nextcloud version range, installs only `custom_apps/stammbaum`, and enables the app. It invokes Nextcloud's public app-specific upgrade API, not a global upgrade command. Apache reloads gracefully so PHP picks up the new code. A fresh process resolves and idempotently registers Stammbaum’s declared background jobs, and deployment records that check. Before/after checks require unchanged host version, maintenance state, and sibling app enablement/versions. A local verification record is written to ignored `build/`.
 
 Open the native **Stammbaum** navigation entry. Existing Nextcloud accounts can create their own trees. No initial administrator tree membership or genealogy records are seeded by installation.
 
@@ -39,25 +43,25 @@ An app upgrade can require schema changes. Do not downgrade code across incompat
 ## Disposable integration fixture
 
 ```sh
-python3 scripts/test-instance.py
+python3 scripts/test-instance.py --nextcloud 35
 npm run package
 python3 scripts/deploy-test.py
 npx playwright test
 ```
 
-The fixture uses only `stammbaum-iteration-nc`, `stammbaum-iteration-db` and the `stammbaum-iteration` network, bound to loopback port 9096. It never resets the shared Nextcloud installation or the older standalone Stammbaum containers. Re-running setup reuses its existing state.
+The two fixture profiles use separate containers, Docker networks and loopback ports. Use `--nextcloud 34` for the Nextcloud 34 profile, which remains the default. Use separate checkouts to run both locally. Re-running setup reuses the selected fixture state, and the installer defaults to the fixture recorded for that checkout.
 
-Nextcloud 34.0.4 and MariaDB 11 are the fixture images. Five fictional accounts are created; `stb_outsider` is a Nextcloud administrator with no automatic tree access. Generated credentials live only in ignored, mode-0600 `build/test-instance.json`. Do not publish that file. Tests involving account deletion, quota manipulation and recovery use this fixture exclusively.
+The fixtures use Nextcloud 34.0.4 or 35.0.4 with MariaDB 11. Five fictional accounts are created; `stb_outsider` is a Nextcloud administrator with no automatic tree access. Generated credentials live only in ignored, mode-0600 `build/test-instance.json`. Do not publish that file. Tests involving account deletion, quota manipulation and recovery use this fixture exclusively.
 
 Playwright currently uses `/usr/bin/google-chrome`. Unit tests use Node; PHP syntax can be checked in `php:8.3-cli`. `tests/unit/values.php` and `tests/unit/gedcom.php` need `mbstring`, available in the Nextcloud container. Browser results and screenshots are in ignored `test-results/`.
 
 ### Optional same-instance apps
 
-CI pins Nextcloud 34.0.4, Calendar 6.6.5, Tasks 0.18.1, Contacts 8.9.3 and the built-in DAV backend 1.40.0. Record the exact version matrix with each result. The app remains usable without any of those optional clients. Calendar/Tasks choices are discovered per signed-in account; a writable collection must also support VEVENT/VTODO respectively. An absent or read-only destination is unavailable for publication. Collection sharing may be marked `shared-with-me` or `unknown`; the public API cannot prove that a calendar owned by the acting account has not later been shared outward. Verify its audience in Nextcloud before copying sensitive details. No server credential, remote URL or host-wide app configuration is needed.
+CI pins Calendar 6.6.5, Tasks 0.18.1 and Contacts 8.9.3 on both Nextcloud majors, using the DAV backend bundled with each image. Record the exact version matrix with each result. The app remains usable without any of those optional clients. Calendar/Tasks choices are discovered per signed-in account; a writable collection must also support VEVENT/VTODO respectively. An absent or read-only destination is unavailable for publication. Collection sharing may be marked `shared-with-me` or `unknown`; the public API cannot prove that a calendar owned by the acting account has not later been shared outward. Verify its audience in Nextcloud before copying sensitive details. No server credential, remote URL or host-wide app configuration is needed.
 
 Task creation uses the acting browser's authenticated same-origin CalDAV session. A tree permission revocation after the server returns a reviewed VTODO but before the browser writes it can leave a copy in Tasks. Stammbaum refuses to confirm the link after revocation and never reactivates it on regrant; the account holder should inspect or remove the copy in Tasks. Calendar creation runs in the foreground through Nextcloud's public calendar interface and also cannot roll back a remote success after a cross-app authority change. The [integration API contract](integration-api-contract.md) and [private connection lifecycle](connections-iteration.md) describe status and cleanup. Restored app data requires the authority-invalidation command below before reopening genealogy access.
 
-Native screenshot baselines live beside `research-ui.spec.js` and `import-ui.spec.js`. Install `fonts-noto-core` for these checks; screenshot assertions explicitly select Noto Sans from Nextcloud's font stack to avoid operating-system font substitutions. Review generated images before accepting baseline changes. The `stammbaum-browser-results` CI artifact contains test counts and selected fictional layout screenshots. Full failure reports, failure screenshots and browser traces stay on the test runner.
+Native screenshot baselines live beside `research-ui.spec.js` and `import-ui.spec.js`. Install `fonts-noto-core` for these checks; screenshot assertions explicitly select Noto Sans from Nextcloud's font stack to avoid operating-system font substitutions. Review generated images before accepting baseline changes. The `stammbaum-browser-results-nc34` and `stammbaum-browser-results-nc35` CI artifacts contain test counts and selected fictional layout screenshots. Full failure reports, failure screenshots and browser traces stay on the test runner.
 
 Alpha.13 adds `stb_preferences` for versioned personal navigation. Existing saved views remain readable and migrate on their next successful preference write. Include this table with the other `stb_` tables in consistent backups. Personal-home writes do not modify shared tree metadata or grant editing rights.
 
@@ -78,7 +82,7 @@ Use the host's backup and restore process to capture Nextcloud identity and conf
 The operator owns backup scheduling, encryption, storage access, protected retention and periodic restore tests. Keep encryption keys recoverable separately from backup media, and protect database dumps, configuration and original files as private data. Installation does not schedule backups. Use the host's supported quiescing or consistent snapshot procedure so HTTP requests, cron and background workers cannot write to any component during capture.
 
 1. Restore the database and files to an isolated target using compatible Nextcloud, database and app versions. Verify the backup checksums and restore with HTTP and all workers stopped. If any step fails, keep the target offline and retry into fresh storage from the verified backup set.
-2. Check that `occ status --output=json` reports the expected version and no database upgrade needed. With HTTP and workers still stopped, turn maintenance mode off and run authority invalidation from a CLI process using the restored configuration. Nextcloud 34 does not load Stammbaum commands in maintenance mode. Run these commands from the Nextcloud directory as the HTTP service user.
+2. Check that `occ status --output=json` reports the expected version and no database upgrade needed. With HTTP and workers still stopped, turn maintenance mode off and run authority invalidation from a CLI process using the restored configuration. Nextcloud 34 and 35 hide Stammbaum commands in maintenance mode. Run these commands from the Nextcloud directory as the HTTP service user.
 
    ```sh
    php occ maintenance:mode --off

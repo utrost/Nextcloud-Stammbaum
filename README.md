@@ -1,6 +1,6 @@
 # Nextcloud Stammbaum
 
-Stammbaum is a native Nextcloud app for private, collaborative family-history research. The current **0.1.0-alpha.34** development version is for testing and feedback. [Release 0.15 parity](docs/implementation-roadmap.md) and production recovery are still in progress.
+Stammbaum is a native Nextcloud app for private, collaborative family-history research. The current **0.1.0-alpha.35** development version is for testing and feedback. [Release 0.15 parity](docs/implementation-roadmap.md) and production recovery are still in progress.
 
 ![Family diagram with fictional people](docs/screenshots/family-diagram-alpha33.png)
 
@@ -26,7 +26,7 @@ Stammbaum is a native Nextcloud app for private, collaborative family-history re
 
 ## Build and test
 
-The current development target is **Nextcloud 34**, **PHP 8.3+** and **MariaDB**. Node 24 and npm 11 are used to build the app; Nextcloud needs no Node process at runtime.
+The current development target is **Nextcloud 34 and 35**, **PHP 8.3+** and **MariaDB**. Node 24 and npm 11 are used to build the app; Nextcloud needs no Node process at runtime.
 
 ```sh
 npm ci

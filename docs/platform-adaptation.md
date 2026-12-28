@@ -6,7 +6,7 @@ Decision recorded 13 November 2026. This app implements the archived release 0.1
 
 | Component | Declared or intended boundary | Executed evidence |
 | --- | --- | --- |
-| Nextcloud | Only major 34 in `appinfo/info.xml`; other majors require an independent compatibility run | Disposable Nextcloud 34.0.4.1 fixture and a separate Nextcloud 34 smoke test |
+| Nextcloud | Majors 34 and 35 in `appinfo/info.xml`; other majors require an independent compatibility run | Separate Nextcloud 34.0.4 and 35.0.4 browser and recovery fixtures. See the [compatibility issue](https://github.com/utrost/Nextcloud-Stammbaum/issues/121) for alpha.35 deployment evidence. |
 | PHP | Minimum 8.3 syntax; host must also meet its Nextcloud release requirements | 8.5.10 runtime and 8.3 syntax check |
 | Database | Nextcloud's `IDBConnection` and additive schema migrations; MariaDB/InnoDB is the app's verified database | Isolated MariaDB 11.8.9, including concurrent writes and upgrades. PostgreSQL and SQLite are not certified for this app. |
 | Browser | Native Nextcloud UI with keyboard and responsive layouts; no browser-specific APIs required for core genealogy | Google Chrome 148 Playwright on desktop and narrow viewports. Firefox, Safari and Edge remain unverified. |

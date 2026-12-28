@@ -11,7 +11,7 @@ const processImports = () =>
     'exec',
     '-u',
     'www-data',
-    'stammbaum-iteration-nc',
+    fixture.container,
     'php',
     'occ',
     'stammbaum:process-imports',
@@ -21,7 +21,7 @@ const processExports = () =>
     'exec',
     '-u',
     'www-data',
-    'stammbaum-iteration-nc',
+    fixture.container,
     'php',
     '-r',
     "define('OC_CONSOLE',true);require '/var/www/html/lib/base.php';$app=new \\OCA\\Stammbaum\\AppInfo\\Application();$app->getContainer()->get(\\OCA\\Stammbaum\\Service\\Exports::class)->work();",
@@ -55,7 +55,7 @@ test('the actual 50,000-object projection admits the boundary and rejects one mo
     JSON.stringify({ tree: tr.id, person: p.id, count: 49999 - existing }),
   ).toString('base64');
   const code = `define('OC_CONSOLE',true);require '/var/www/html/lib/base.php';$v=json_decode(base64_decode('${payload}'),true);$db=\\OCP\\Server::get(\\OCP\\IDBConnection::class);$db->beginTransaction();try{for($i=0;$i<$v['count'];$i++){$db->executeStatement('INSERT INTO *PREFIX*stb_claims (id,tree_id,person_id,kind,value_json,assessment,visibility,preferred,created_at,actor_id) VALUES (?,?,?,?,?,?,?,?,?,?)',[substr($v['tree'],0,8).'-'.str_pad((string)$i,27,'0',STR_PAD_LEFT),$v['tree'],$v['person'],'name','{"givenName":"Alternative","familyName":"Example"}','supported','members',1,time(),'stb_capacity_fixture']);}$db->commit();echo $v['count'];}catch(\\Throwable $e){$db->rollBack();throw $e;}`;
-  execFileSync('docker', ['exec', '-u', 'www-data', 'stammbaum-iteration-nc', 'php', '-r', code], {
+  execFileSync('docker', ['exec', '-u', 'www-data', fixture.container, 'php', '-r', code], {
     timeout: 180000,
   });
   const atLimit = await good(page, `/trees/${tr.id}/exports/preview`, 'POST', { options: {} });
@@ -107,7 +107,7 @@ test('cancellation at the final publication checkpoint leaves no downloadable ar
   );
   const code = `define('OC_CONSOLE',true);require '/var/www/html/lib/base.php';$v=json_decode(base64_decode('${payload}'),true);$app=new \\OCA\\Stammbaum\\AppInfo\\Application();$s=$app->getContainer()->get(\\OCA\\Stammbaum\\Service\\Exports::class);$s->work(function()use($s,$v){$s->cancel($v['tree'],$v['id'],$v['actor']);});$f=\\OCP\\Server::get(\\OCP\\Files\\AppData\\IAppDataFactory::class)->get('stammbaum')->getFolder('exports-v1');echo json_encode(['ged'=>$f->fileExists($v['id'].'.ged'),'json'=>$f->fileExists($v['id'].'.json'),'zip'=>$f->fileExists($v['id'].'.zip')]);`;
   const result = JSON.parse(
-    execFileSync('docker', ['exec', '-u', 'www-data', 'stammbaum-iteration-nc', 'php', '-r', code], {
+    execFileSync('docker', ['exec', '-u', 'www-data', fixture.container, 'php', '-r', code], {
       encoding: 'utf8',
     }),
   );
@@ -219,7 +219,7 @@ test('export review enforces the 2,000-person boundary without admitting an over
   const payload = Buffer.from(JSON.stringify({ tree: tr.id, id: prototype.id })).toString('base64');
   const code = `define('OC_CONSOLE',true);require '/var/www/html/lib/base.php';$p=json_decode(base64_decode('${payload}'),true);$app=new \\OCA\\Stammbaum\\AppInfo\\Application();$s=$app->getContainer()->get(\\OCA\\Stammbaum\\Service\\Store::class);$s->write(function()use($s,$p){$r=$s->one('SELECT * FROM *PREFIX*stb_people WHERE id = ?',[$p['id']]);for($i=1;$i<=2000;$i++){$r['id']=\\OCA\\Stammbaum\\Service\\Store::id();$r['given_name']='Capacity '.$i;$r['search_text']='capacity '.$i;$s->insert('stb_people',array_diff_key($r,['deleted'=>true]));}});`;
   // Fixture rows are scoped to this fictional tree and removed in afterEach.
-  execFileSync('docker', ['exec', '-u', 'www-data', 'stammbaum-iteration-nc', 'php', '-r', code]);
+  execFileSync('docker', ['exec', '-u', 'www-data', fixture.container, 'php', '-r', code]);
   const full = await request(page, `/trees/${tr.id}/exports/preview`, 'POST', { options: {} });
   expect(full.status).toBe(413);
   expect((await good(page, `/trees/${tr.id}/exports`)).items).toEqual([]);
