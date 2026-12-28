@@ -21,6 +21,10 @@ Stammbaum is AGPL-3.0-or-later. The bundled Vue runtime is MIT licensed; [THIRD-
 
 There are no app-specific database credentials, standalone login service or initial administrator settings to enter. Nextcloud owns authentication and host configuration; unauthenticated app entry redirects to its login. An unavailable startup API displays an error and explicit Retry. Missing host/database installation prerequisites are operator setup failures, not an empty genealogy dataset. The app-specific installer refuses an unhealthy or unsupported host before deployment. The upgrade and recovery boundaries below remain applicable.
 
+The alpha.35 package passed 30 focused Playwright tests and the isolated recovery exercise on Nextcloud 35.0.4 with MariaDB 11.8.9, Calendar 6.6.5, Tasks 0.18.1, Contacts 8.9.3 and DAV 2.0.1. The Nextcloud 34.0.4 upgrade rehearsal verified the same fictional person before and after the app upgrade. A separate Nextcloud 35.0.4 installation upgraded from alpha.33, served the bundled assets, required sign-in and registered the app's CLI commands and jobs. Sibling app enablement and versions stayed unchanged.
+
+The deployed runtime had SHA-256 `0e44c075b6c4f4c7a1d5e504fa161e9d44a0fca871685eb8ad7e0f29c5afb62a`. [Compatibility and deployment record](https://github.com/utrost/Nextcloud-Stammbaum/pull/122)
+
 ## Deploy to a development container
 
 Use the local Docker context and use `--container nextcloud` for the supported development container you control. The installer changes only the Stammbaum app; check the host's normal backup and change procedures before using it with real data. Use the disposable fixture below for destructive tests.
